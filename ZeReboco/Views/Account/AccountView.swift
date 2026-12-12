@@ -82,7 +82,7 @@ struct AccountView: View {
                         }
                     }
                     if let serverStatus {
-                        Text(serverStatus).font(.footnote).foregroundStyle(.secondary)
+                        Text(serverStatus).font(.inter(.footnote)).foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Servidor")

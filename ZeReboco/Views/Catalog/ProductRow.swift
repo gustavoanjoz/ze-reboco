@@ -9,10 +9,10 @@ struct ProductRow: View {
             ProductThumbnail(symbol: product.symbol, imageURL: product.imageURL)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(product.name)
-                    .font(.body)
+                    .font(.inter(.body))
                     .lineLimit(2)
                 Text(product.formattedPrice)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.inter(.subheadline, .semibold))
             }
         }
         .padding(.vertical, 4)

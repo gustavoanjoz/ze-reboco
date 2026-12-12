@@ -12,10 +12,10 @@ struct AddressRow: View {
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(address.label).font(.headline)
-                Text(address.firstLine).font(.subheadline)
+                Text(address.label).font(.inter(.headline, .semibold))
+                Text(address.firstLine).font(.inter(.subheadline))
                 if !address.secondLine.isEmpty {
-                    Text(address.secondLine).font(.footnote).foregroundStyle(.secondary)
+                    Text(address.secondLine).font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)

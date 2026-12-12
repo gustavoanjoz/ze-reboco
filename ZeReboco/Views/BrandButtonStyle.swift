@@ -8,12 +8,12 @@ extension View {
     @ViewBuilder
     func brandProminentButton() -> some View {
         if #available(iOS 26.0, *) {
-            bold()
+            font(.inter(.headline, .semibold))
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
                 .tint(.brand)
         } else {
-            bold()
+            font(.inter(.headline, .semibold))
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .tint(.brand)

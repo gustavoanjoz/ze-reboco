@@ -19,23 +19,23 @@ struct ProductDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     if let category = catalog.category(for: product) {
                         Text(category.name.uppercased())
-                            .font(.caption.weight(.semibold))
+                            .font(.inter(.caption, .semibold))
                             .foregroundStyle(Color.brandText)
                     }
                     Text(product.name)
-                        .font(.title2.bold())
+                        .font(.brand(.title2, .extraBold))
                     Text("\(product.formattedPrice) por \(product.unit)")
-                        .font(.title3)
+                        .font(.inter(.title3, .medium))
                     if cart.quantity(of: product) > 0 {
                         Label("\(cart.quantity(of: product)) no carrinho", systemImage: "cart.fill")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.inter(.subheadline, .semibold))
                             .foregroundStyle(Color.brandText)
                     }
                 }
 
                 if !product.detail.isEmpty {
                     Text(product.detail)
-                        .font(.body)
+                        .font(.inter(.body))
                         .foregroundStyle(.secondary)
                 }
 

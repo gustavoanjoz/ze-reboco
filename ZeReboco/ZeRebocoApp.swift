@@ -9,6 +9,10 @@ struct ZeRebocoApp: App {
     @State private var backend = BackendStore()
     @State private var catalog = CatalogStore()
 
+    init() {
+        AppFonts.register()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -18,6 +22,7 @@ struct ZeRebocoApp: App {
                 .environment(account)
                 .environment(backend)
                 .environment(catalog)
+                .font(.inter())
                 .tint(.brand)
         }
     }

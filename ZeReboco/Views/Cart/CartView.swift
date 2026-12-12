@@ -40,7 +40,7 @@ struct CartView: View {
                 Section {
                     Label("Faltam \(Money.format(cents: cart.missingForFreeDeliveryCents)) para o frete grátis",
                           systemImage: "shippingbox")
-                        .font(.subheadline)
+                        .font(.inter(.subheadline))
                 }
             }
 
@@ -56,9 +56,9 @@ struct CartView: View {
                 LabeledContent("Entrega",
                                value: cart.deliveryFeeCents == 0 ? "Grátis" : Money.format(cents: cart.deliveryFeeCents))
                 LabeledContent {
-                    Text(Money.format(cents: cart.totalCents)).bold()
+                    Text(Money.format(cents: cart.totalCents)).font(.inter(.body, .bold))
                 } label: {
-                    Text("Total").bold()
+                    Text("Total").font(.inter(.body, .bold))
                 }
             }
         }
@@ -89,7 +89,7 @@ private struct CartItemRow: View {
                         Text(item.product.name)
                             .lineLimit(2)
                         Text(Money.format(cents: item.totalCents))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.inter(.subheadline, .semibold))
                     }
                 }
             }

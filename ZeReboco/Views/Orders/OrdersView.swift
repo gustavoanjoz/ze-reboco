@@ -52,12 +52,12 @@ private struct OrderRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text("Pedido #\(order.number)")
-                        .font(.headline)
+                        .font(.inter(.headline, .semibold))
                     Text(order.status.title)
-                        .font(.subheadline)
+                        .font(.inter(.subheadline))
                         .foregroundStyle(order.status.isFinished ? Color.secondary : Color.brandText)
                     Text("\(order.itemCount) \(order.itemCount == 1 ? "item" : "itens") · \(Money.format(cents: order.totalCents))")
-                        .font(.footnote)
+                        .font(.inter(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }

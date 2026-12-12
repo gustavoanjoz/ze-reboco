@@ -18,7 +18,7 @@ struct HomeView: View {
                     deliveryBanner
                     if let error = catalog.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle")
-                            .font(.subheadline)
+                            .font(.inter(.subheadline))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, Spacing.md)
                     }
@@ -42,9 +42,9 @@ struct HomeView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Entrega em \(catalog.pricing.eta)")
-                    .font(.headline)
+                    .font(.brand(.headline))
                 Text(bannerSubtitle)
-                    .font(.subheadline)
+                    .font(.inter(.subheadline))
             }
             .foregroundStyle(.white)
             Spacer(minLength: 0)
@@ -65,7 +65,7 @@ struct HomeView: View {
     private var categoriesSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Categorias")
-                .font(.title3.bold())
+                .font(.brand(.title3))
                 .padding(.horizontal, Spacing.md)
             LazyVGrid(columns: columns, spacing: Spacing.md) {
                 ForEach(catalog.categories) { category in
@@ -73,7 +73,7 @@ struct HomeView: View {
                         VStack(spacing: Spacing.sm) {
                             ProductThumbnail(symbol: category.symbol, size: 60)
                             Text(category.name)
-                                .font(.caption)
+                                .font(.inter(.caption, .medium))
                                 .foregroundStyle(.primary)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.center)
@@ -89,7 +89,7 @@ struct HomeView: View {
     private var featuredSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Destaques")
-                .font(.title3.bold())
+                .font(.brand(.title3))
                 .padding(.horizontal, Spacing.md)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Spacing.md) {

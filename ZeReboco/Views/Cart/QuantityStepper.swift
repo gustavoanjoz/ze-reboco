@@ -15,7 +15,7 @@ struct QuantityStepper: View {
             .disabled(quantity <= minimum)
 
             Text("\(quantity)")
-                .font(.body.monospacedDigit().weight(.semibold))
+                .font(.inter(.body, .semibold).monospacedDigit())
                 .frame(minWidth: 28)
 
             button(systemImage: "plus", label: "Aumentar") {

@@ -6,7 +6,12 @@ Onde a skill fala de web (hover, cursor, breakpoints, Google Fonts), valem as di
 ## Direção visual
 - Estilo **minimalista/funcional**: fundo do sistema, muito espaço em branco, hierarquia por tipografia.
 - Paleta "cinza industrial + laranja de segurança": tons neutros do sistema e o laranja da marca como destaque.
-- Fonte do sistema (SF Pro) com estilos do Dynamic Type (`.body`, `.headline`...). Nada de tamanho fixo em texto.
+- Tipografia (pedido do Gustavo, 12/12/2026), sempre com Dynamic Type (`relativeTo:`), nada de tamanho fixo em texto:
+  - **Bricolage Grotesque** (`Font.brand`): marca e destaques. Títulos da barra de navegação, títulos de seção, nome do produto na tela de detalhe, faixa de entrega.
+  - **Inter** (`Font.inter`): texto normal. Nome do item no card, preços, listas, formulários, botões. É a fonte padrão do app (aplicada na raiz).
+  - Arquivos em `ZeReboco/Fonts`: instâncias estáticas (Inter 400/500/600/700, Bricolage 600/700/800) das fontes variáveis do Google Fonts, só com caracteres latinos. Licença OFL em `docs/licencas/`.
+  - Registradas em tempo de execução (`AppFonts.register()`), sem precisar de `UIAppFonts` no Info.plist.
+  - Ícones (SF Symbols) continuam com a fonte do sistema.
 - Ícones: só SF Symbols, sem emoji. Variante `.fill` para categorias, produtos e abas; contorno para metadados.
 
 ## Tema

@@ -8,12 +8,12 @@ struct ProductCard: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             ProductThumbnail(symbol: product.symbol, imageURL: product.imageURL, size: 120)
             Text(product.name)
-                .font(.subheadline)
+                .font(.inter(.subheadline))
                 .foregroundStyle(.primary)
                 .lineLimit(3, reservesSpace: true)
                 .multilineTextAlignment(.leading)
             Text(product.formattedPrice)
-                .font(.subheadline.weight(.semibold))
+                .font(.inter(.subheadline, .semibold))
                 .foregroundStyle(.primary)
         }
         .frame(width: 120, alignment: .leading)

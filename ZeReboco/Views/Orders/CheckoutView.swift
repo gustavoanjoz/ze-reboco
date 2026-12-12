@@ -104,9 +104,9 @@ struct CheckoutView: View {
                     LabeledContent("Entrega",
                                    value: cart.deliveryFeeCents == 0 ? "Grátis" : Money.format(cents: cart.deliveryFeeCents))
                     LabeledContent {
-                        Text(Money.format(cents: cart.totalCents)).bold()
+                        Text(Money.format(cents: cart.totalCents)).font(.inter(.body, .bold))
                     } label: {
-                        Text("Total").bold()
+                        Text("Total").font(.inter(.body, .bold))
                     }
                 }
             }

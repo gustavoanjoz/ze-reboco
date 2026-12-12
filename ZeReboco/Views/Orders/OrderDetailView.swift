@@ -51,9 +51,9 @@ struct OrderDetailView: View {
                     LabeledContent("Entrega",
                                    value: order.deliveryFeeCents == 0 ? "Grátis" : Money.format(cents: order.deliveryFeeCents))
                     LabeledContent {
-                        Text(Money.format(cents: order.totalCents)).bold()
+                        Text(Money.format(cents: order.totalCents)).font(.inter(.body, .bold))
                     } label: {
-                        Text("Total").bold()
+                        Text("Total").font(.inter(.body, .bold))
                     }
                 }
             }
@@ -103,7 +103,7 @@ private struct StatusTimeline: View {
                         }
                     }
                     Text(step.title)
-                        .font(step == status ? .body.bold() : .body)
+                        .font(.inter(.body, step == status ? .semibold : .regular))
                         .foregroundStyle(step <= status ? Color.primary : Color.secondary)
                         .padding(.top, Spacing.xs)
                 }
