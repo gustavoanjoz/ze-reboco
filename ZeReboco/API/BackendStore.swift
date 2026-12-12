@@ -115,7 +115,11 @@ final class BackendStore {
         let body = AddressBody(label: address.label, street: address.street, number: address.number,
                                complement: address.complement.isEmpty ? nil : address.complement,
                                district: address.neighborhood, city: address.city, state: address.state,
-                               cep: CEPService.digits(address.cep), lat: address.lat ?? 0, lng: address.lng ?? 0)
+                               cep: CEPService.digits(address.cep), lat: address.lat ?? 0, lng: address.lng ?? 0,
+                               reference: address.reference.isEmpty ? nil : address.reference,
+                               recipientName: address.recipientName.isEmpty ? nil : address.recipientName,
+                               recipientPhone: address.recipientPhone.isEmpty ? nil : address.recipientPhone,
+                               placeType: address.placeType.rawValue)
         let created: IDResponse = try await client.send("POST", "v1/me/addresses", body: body)
         address.remoteID = created.id
         return address

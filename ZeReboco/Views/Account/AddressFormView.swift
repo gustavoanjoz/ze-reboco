@@ -1,34 +1,67 @@
 import SwiftUI
 
-/// Formulário de endereço, com busca pelo CEP (ViaCEP). Abre como sheet.
+/// Formulário de endereço: localização atual ou CEP (ViaCEP), tipo de local, ponto de referência
+/// e quem recebe. Abre como sheet. No primeiro uso aparece como "Onde vamos entregar?".
 struct AddressFormView: View {
     @Environment(AccountStore.self) private var account
     @Environment(\.dismiss) private var dismiss
 
     @State private var address: Address
     @State private var cepError: String?
+    @State private var locationError: String?
     @State private var isLookingUp = false
+    @State private var isLocating = false
+    @State private var someoneElseReceives: Bool
     @FocusState private var focused: Field?
 
-    private enum Field { case cep, street, number, complement, neighborhood, city }
+    private enum Field { case cep, street, number, complement, neighborhood, city, reference, recipientName, recipientPhone }
 
     private let isNew: Bool
+    private let isFirstUse: Bool
 
-    init(address: Address? = nil) {
+    init(address: Address? = nil, isFirstUse: Bool = false) {
         _address = State(initialValue: address ?? Address())
+        _someoneElseReceives = State(initialValue: !(address?.recipientName.isEmpty ?? true))
         isNew = address == nil
+        self.isFirstUse = isFirstUse
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if isNew {
+                    Section {
+                        Button {
+                            useCurrentLocation()
+                        } label: {
+                            HStack {
+                                Label("Usar minha localização", systemImage: "location.fill")
+                                    .font(.inter(.body, .semibold))
+                                Spacer()
+                                if isLocating { ProgressView() }
+                            }
+                        }
+                        .disabled(isLocating)
+                    } footer: {
+                        if let locationError {
+                            Label(locationError, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                        } else {
+                            Text("Preenchemos a rua e o bairro. Confira o número antes de salvar.")
+                        }
+                    }
+                }
+
                 Section {
-                    Picker("Tipo", selection: $address.label) {
-                        ForEach(Address.labelSuggestions, id: \.self) { Text($0).tag($0) }
+                    Picker("Tipo de local", selection: $address.placeType) {
+                        ForEach(PlaceType.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
+                } footer: {
+                    if address.placeType == .obra {
+                        Text("Em obra, diga no ponto de referência onde o entregador deve chegar (portão, caçamba, mestre de obras).")
+                    }
                 }
 
                 Section {
@@ -37,8 +70,8 @@ struct AddressFormView: View {
                             .keyboardType(.numberPad)
                             .textContentType(.postalCode)
                             .focused($focused, equals: .cep)
-                            .onChange(of: address.cep) { _, new in
-                                if CEPService.digits(new).count == 8 { lookUpCEP() }
+                            .onChange(of: address.cep) { old, new in
+                                if focused == .cep, CEPService.digits(new).count == 8, old != new { lookUpCEP() }
                             }
                         if isLookingUp { ProgressView() }
                     }
@@ -64,26 +97,82 @@ struct AddressFormView: View {
                         .focused($focused, equals: .complement)
                     TextField("Bairro", text: $address.neighborhood)
                         .focused($focused, equals: .neighborhood)
-                    TextField("Cidade", text: $address.city)
-                        .textContentType(.addressCity)
-                        .focused($focused, equals: .city)
+                    HStack {
+                        TextField("Cidade", text: $address.city)
+                            .textContentType(.addressCity)
+                            .focused($focused, equals: .city)
+                        TextField("UF", text: $address.state)
+                            .textContentType(.addressState)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .frame(width: 44)
+                            .onChange(of: address.state) { _, new in
+                                if new.count > 2 { address.state = String(new.prefix(2)).uppercased() }
+                            }
+                    }
+                    TextField("Ponto de referência (opcional)", text: $address.reference, axis: .vertical)
+                        .focused($focused, equals: .reference)
+                }
+
+                Section {
+                    Toggle("Outra pessoa vai receber", isOn: $someoneElseReceives.animation())
+                    if someoneElseReceives {
+                        TextField("Nome de quem recebe", text: $address.recipientName)
+                            .textContentType(.name)
+                            .focused($focused, equals: .recipientName)
+                        TextField("Celular de quem recebe", text: $address.recipientPhone)
+                            .keyboardType(.phonePad)
+                            .textContentType(.telephoneNumber)
+                            .focused($focused, equals: .recipientPhone)
+                    }
+                } header: {
+                    Text("Quem recebe")
+                } footer: {
+                    Text(someoneElseReceives
+                         ? "O entregador liga para esse número se precisar."
+                         : "Você recebe. Útil desligar quando o pedido vai para o pedreiro ou para a obra.")
                 }
             }
-            .navigationTitle(isNew ? "Novo endereço" : "Editar endereço")
+            .navigationTitle(isFirstUse ? "Onde vamos entregar?" : (isNew ? "Novo endereço" : "Editar endereço"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
+                    Button(isFirstUse ? "Agora não" : "Cancelar") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salvar") {
-                        account.save(address)
-                        dismiss()
-                    }
-                    .disabled(!address.isValid)
+                    Button("Salvar") { save() }
+                        .disabled(!address.isValid)
                 }
             }
-            .onAppear { if isNew { focused = .cep } }
+            .interactiveDismissDisabled(isFirstUse && address.isValid)
+        }
+    }
+
+    private func save() {
+        var saved = address
+        saved.label = saved.placeType.title
+        if !someoneElseReceives {
+            saved.recipientName = ""
+            saved.recipientPhone = ""
+        }
+        // Endereço editado é recriado no servidor no próximo pedido.
+        if !isNew { saved.remoteID = nil }
+        account.save(saved)
+        dismiss()
+    }
+
+    private func useCurrentLocation() {
+        locationError = nil
+        isLocating = true
+        Task {
+            defer { isLocating = false }
+            do {
+                address = try await LocationService.currentAddress(base: address)
+                cepError = nil
+                focused = .number
+            } catch {
+                locationError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
         }
     }
 
@@ -98,6 +187,9 @@ struct AddressFormView: View {
                 address.neighborhood = result.bairro
                 address.city = result.localidade
                 address.state = result.uf
+                // CEP digitado muda a posição: a coordenada é recalculada no pedido.
+                address.lat = nil
+                address.lng = nil
                 focused = .number
             } catch {
                 cepError = error.localizedDescription
@@ -107,5 +199,5 @@ struct AddressFormView: View {
 }
 
 #Preview {
-    AddressFormView().environment(AccountStore())
+    AddressFormView(isFirstUse: true).environment(AccountStore())
 }

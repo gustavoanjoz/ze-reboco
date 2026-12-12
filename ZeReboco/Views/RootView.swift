@@ -8,6 +8,9 @@ struct RootView: View {
     @Environment(AccountStore.self) private var account
     @Environment(BackendStore.self) private var backend
     @Environment(CatalogStore.self) private var catalog
+    /// O endereço é pedido uma vez, no primeiro uso. Depois só pela barra "Entregar em".
+    @AppStorage("onboarding.askedAddress") private var askedAddress = false
+    @State private var isAskingAddress = false
 
     /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
     private var catalogKey: String {
@@ -37,6 +40,12 @@ struct RootView: View {
             }
         }
         .minimizeTabBarOnScroll()
+        .sheet(isPresented: $isAskingAddress, onDismiss: { askedAddress = true }) {
+            AddressFormView(isFirstUse: true)
+        }
+        .onAppear {
+            if !askedAddress && account.addresses.isEmpty { isAskingAddress = true }
+        }
         .task(id: catalogKey) { await reloadCatalog() }
         .task(id: backend.token) {
             if let client = backend.client, backend.isLoggedIn {

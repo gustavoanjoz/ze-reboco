@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(CatalogStore.self) private var catalog
+    @Environment(AccountStore.self) private var account
+    @State private var isChoosingAddress = false
 
     /// 4 colunas normalmente; 2 nos tamanhos de acessibilidade do Dynamic Type.
     private var columns: [GridItem] {
@@ -15,6 +17,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
+                    addressBar
                     deliveryBanner
                     if let error = catalog.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle")
@@ -28,6 +31,7 @@ struct HomeView: View {
                 .padding(.vertical)
             }
             .navigationTitle("Zé Reboco")
+            .sheet(isPresented: $isChoosingAddress) { AddressChooserView() }
             .overlay { if catalog.isLoading && catalog.products.isEmpty { ProgressView() } }
             .navigationDestination(for: Category.self) { CategoryView(category: $0) }
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
@@ -43,6 +47,12 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Entrega em \(catalog.pricing.eta)")
                     .font(.brand(.headline))
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    if let promised = promisedTime(from: context.date) {
+                        Text("Pedindo agora, chega até \(promised.formatted(date: .omitted, time: .shortened))")
+                            .font(.inter(.subheadline, .semibold))
+                    }
+                }
                 Text(bannerSubtitle)
                     .font(.inter(.subheadline))
             }
@@ -53,6 +63,44 @@ struct HomeView: View {
         .brandGlassCard()
         .padding(.horizontal, Spacing.md)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Barra "Entregar em": endereço escolhido, com toque para trocar.
+    private var addressBar: some View {
+        Button {
+            isChoosingAddress = true
+        } label: {
+            HStack(spacing: Spacing.sm) {
+                Image(systemName: account.selectedAddress?.symbol ?? "location.fill")
+                    .foregroundStyle(Color.brand)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Entregar em")
+                        .font(.inter(.caption))
+                        .foregroundStyle(.secondary)
+                    Text(account.selectedAddress?.firstLine ?? "Escolha o endereço de entrega")
+                        .font(.inter(.subheadline, .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Spacing.md)
+        .accessibilityHint("Toque para trocar o endereço")
+    }
+
+    /// Horário prometido: agora + o maior tempo da faixa de entrega ("20–35 min" → 35).
+    private func promisedTime(from now: Date) -> Date? {
+        let numbers = catalog.pricing.eta.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard let minutes = numbers.max(), minutes > 0 else { return nil }
+        return now.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
     private var bannerSubtitle: String {
@@ -107,5 +155,5 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView().environment(CartStore(persists: false)).environment(CatalogStore()).tint(.brand)
+    HomeView().environment(CartStore(persists: false)).environment(CatalogStore()).environment(AccountStore()).tint(.brand)
 }

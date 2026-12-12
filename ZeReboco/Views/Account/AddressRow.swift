@@ -17,6 +17,14 @@ struct AddressRow: View {
                 if !address.secondLine.isEmpty {
                     Text(address.secondLine).font(.inter(.footnote)).foregroundStyle(.secondary)
                 }
+                if !address.reference.isEmpty {
+                    Text("Ref.: \(address.reference)").font(.inter(.footnote)).foregroundStyle(.secondary)
+                }
+                if !address.recipientName.isEmpty {
+                    Label("Recebe: \(address.recipientName)", systemImage: "person.fill")
+                        .font(.inter(.footnote))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             if isSelected {

@@ -52,6 +52,10 @@ struct AddressBody: Encodable {
     let cep: String
     let lat: Double
     let lng: Double
+    let reference: String?
+    let recipientName: String?
+    let recipientPhone: String?
+    let placeType: String
 }
 struct IDResponse: Decodable { let id: String }
 
