@@ -4,3 +4,6 @@ xcuserdata/
 DerivedData/
 build/
 .swiftpm/
+node_modules/
+.wrangler/
+.dev.vars
