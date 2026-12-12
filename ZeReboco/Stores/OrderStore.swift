@@ -32,8 +32,9 @@ final class OrderStore {
 
     @discardableResult
     func place(items: [CartItem], address: String, notes: String,
-               payment: PaymentMethod, changeForCents: Int?, deliveryFeeCents: Int) -> Order {
-        let order = Order(
+               payment: PaymentMethod, changeForCents: Int?, deliveryFeeCents: Int,
+               substitution: SubstitutionPolicy = .call, promisedAt: Date? = nil) -> Order {
+        var order = Order(
             id: UUID(),
             number: nextNumber,
             createdAt: .now,
@@ -45,6 +46,8 @@ final class OrderStore {
             deliveryFeeCents: deliveryFeeCents,
             status: .received
         )
+        order.substitution = substitution
+        order.promisedAt = promisedAt
         nextNumber += 1
         orders.insert(order, at: 0)
         simulateProgress(of: order.id)
@@ -77,13 +80,15 @@ final class OrderStore {
 
     /// Cria o pedido na API (POST /v1/orders) e passa a acompanhar o status ao vivo.
     func placeRemote(items: [CartItem], address: Address, notes: String, payment: PaymentMethod,
-                     changeForCents: Int?, storeID: String, storeName: String, client: APIClient) async throws -> Order {
+                     changeForCents: Int?, substitution: SubstitutionPolicy = .call,
+                     storeID: String, storeName: String, client: APIClient) async throws -> Order {
         guard let addressID = address.remoteID else { throw APIError.notLoggedIn }
         let body = OrderBody(storeId: storeID, addressId: addressID, paymentMethod: payment.apiValue,
                              items: items.map { .init(productId: $0.product.id, qty: $0.quantity) },
-                             changeForCents: changeForCents, notes: notes.isEmpty ? nil : notes)
+                             changeForCents: changeForCents, notes: notes.isEmpty ? nil : notes,
+                             substitutionPolicy: substitution.rawValue)
         let created: OrderCreatedResponse = try await client.send("POST", "v1/orders", body: body)
-        let order = Order(
+        var order = Order(
             id: UUID(),
             number: nextNumber,
             createdAt: .now,
@@ -97,6 +102,9 @@ final class OrderStore {
             remoteID: created.id,
             storeName: storeName
         )
+        order.promisedAt = DeliveryTime.parse(created.promisedAt)
+        order.vehicle = created.vehicle.flatMap(DeliveryVehicle.init(rawValue:))
+        order.substitution = substitution
         nextNumber += 1
         orders.insert(order, at: 0)
         connectLive(order, client: client)
@@ -146,6 +154,41 @@ final class OrderStore {
             }
             task.cancel(with: .normalClosure, reason: nil)
             self?.liveTasks[id] = nil
+        }
+    }
+
+    // MARK: Prazo e confiança
+
+    /// Cotação do checkout (POST /v1/orders/quote): taxa, veículo, "chega até" e problemas.
+    func quote(items: [CartItem], addressID: String, storeID: String, client: APIClient) async throws -> APIQuote {
+        let body = QuoteBody(storeId: storeID, addressId: addressID,
+                             items: items.map { .init(productId: $0.product.id, qty: $0.quantity) })
+        let response: QuoteResponse = try await client.send("POST", "v1/orders/quote", body: body)
+        return response.quote
+    }
+
+    /// Avaliação de 1 toque. No modo offline fica só no aparelho.
+    func rate(_ id: UUID, rating: Int, client: APIClient?) async throws {
+        guard let index = orders.firstIndex(where: { $0.id == id }) else { return }
+        if let remoteID = orders[index].remoteID {
+            guard let client else { throw APIError.network }
+            _ = try await client.send("POST", "v1/orders/\(remoteID)/review",
+                                      body: ReviewBody(rating: rating, comment: nil), as: APIClient.Empty.self)
+        }
+        if let index = orders.firstIndex(where: { $0.id == id }) { orders[index].rating = rating }
+    }
+
+    /// "Reportar problema". A foto fica para quando o R2 estiver ligado no servidor.
+    func reportIssue(_ id: UUID, kind: IssueKind, productID: String?, description: String, client: APIClient?) async throws {
+        guard let index = orders.firstIndex(where: { $0.id == id }) else { return }
+        if let remoteID = orders[index].remoteID {
+            guard let client else { throw APIError.network }
+            let body = IssueBody(kind: kind.rawValue, productId: productID,
+                                 description: description.isEmpty ? nil : description)
+            let _: IDResponse = try await client.send("POST", "v1/orders/\(remoteID)/issues", body: body)
+        }
+        if let index = orders.firstIndex(where: { $0.id == id }) {
+            orders[index].reportedIssues = (orders[index].reportedIssues ?? []) + [kind]
         }
     }
 }

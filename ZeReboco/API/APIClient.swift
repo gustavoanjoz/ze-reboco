@@ -105,6 +105,9 @@ enum APIError: LocalizedError, Equatable {
         "out_of_stock": "Um dos produtos acabou no estoque.",
         "below_min_order": "O pedido não atingiu o valor mínimo da loja.",
         "unauthorized": "Sua sessão expirou. Entre de novo na aba Conta.",
+        "not_delivered": "Só dá para avaliar depois da entrega.",
+        "too_early_to_report": "Dá para reportar quando o pedido sair para entrega.",
+        "images_disabled": "Envio de fotos ainda não está ligado no servidor.",
         "geocode_failed": "Não achamos esse endereço no mapa. Confira rua, número e cidade.",
     ]
 }

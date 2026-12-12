@@ -53,8 +53,7 @@ struct SearchView: View {
                         Label {
                             Text(category.name)
                         } icon: {
-                            Image(systemName: category.symbol)
-                                .foregroundStyle(Color.brand)
+                            CategoryIcon(category: category, size: 30)
                         }
                     }
                 }

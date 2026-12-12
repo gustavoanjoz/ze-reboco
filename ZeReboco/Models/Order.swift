@@ -70,6 +70,14 @@ struct Order: Identifiable, Hashable, Codable {
     /// Id do pedido no servidor; nil = pedido simulado (modo offline).
     var remoteID: String?
     var storeName: String?
+    /// "Chega até": prazo prometido no momento do pedido (servidor ou estimativa offline).
+    var promisedAt: Date?
+    var substitution: SubstitutionPolicy?
+    var vehicle: DeliveryVehicle?
+    /// Nota de 1 a 5 dada pelo cliente depois da entrega.
+    var rating: Int?
+    /// Problemas já reportados neste pedido.
+    var reportedIssues: [IssueKind]?
 
     var subtotalCents: Int { items.reduce(0) { $0 + $1.totalCents } }
     var totalCents: Int { subtotalCents + deliveryFeeCents }

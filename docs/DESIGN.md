@@ -12,7 +12,8 @@ Onde a skill fala de web (hover, cursor, breakpoints, Google Fonts), valem as di
   - Arquivos em `ZeReboco/Fonts`: instâncias estáticas (Inter 400/500/600/700, Bricolage 600/700/800) das fontes variáveis do Google Fonts, só com caracteres latinos. Licença OFL em `docs/licencas/`.
   - Registradas em tempo de execução (`AppFonts.register()`), sem precisar de `UIAppFonts` no Info.plist.
   - Ícones (SF Symbols) continuam com a fonte do sistema.
-- Ícones: só SF Symbols, sem emoji. Variante `.fill` para categorias, produtos e abas; contorno para metadados.
+- Ícones: SF Symbols na interface (variante `.fill` para produtos e abas; contorno para metadados).
+- Categorias: ilustração 3D (`categoria-<id>` no Assets.xcassets, PNG com transparência, 120 px @2x e 180 px @3x, Render As: Original) sobre quadrado laranja a 10%, desenhada por `CategoryIcon`. Sem o asset, volta o SF Symbol. Os PNGs atuais são provisórios (Microsoft Fluent Emoji 3D, MIT, `docs/licencas/FluentEmoji-MIT.txt`); os definitivos virão do Nano Banana com o mesmo nome de arquivo. Nunca sobre vidro.
 
 ## Tema
 - Por decisão do Gustavo (12/12/2026), o app fica **sempre claro**: `INFOPLIST_KEY_UIUserInterfaceStyle = Light` nas configurações do target.

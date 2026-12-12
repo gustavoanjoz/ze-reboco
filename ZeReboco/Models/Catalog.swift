@@ -3,8 +3,11 @@ import Foundation
 struct Category: Identifiable, Hashable {
     let id: String
     let name: String
-    /// Nome de um SF Symbol, usado como imagem até termos fotos reais.
+    /// Nome de um SF Symbol, usado quando a categoria não tem ícone 3D no catálogo de assets.
     let symbol: String
+
+    /// Nome do ícone 3D no Assets.xcassets (`categoria-<id>`). Se não existir, a view usa `symbol`.
+    var imageName: String { "categoria-\(id)" }
 }
 
 struct Product: Identifiable, Hashable, Codable {

@@ -63,6 +63,7 @@ struct OrderBody: Encodable {
     let items: [Item]
     let changeForCents: Int?
     let notes: String?
+    var substitutionPolicy: String? = nil
 }
 struct OrderCreatedResponse: Decodable {
     let id: String
@@ -70,6 +71,8 @@ struct OrderCreatedResponse: Decodable {
     let subtotalCents: Int
     let deliveryFeeCents: Int
     let totalCents: Int
+    let promisedAt: String?
+    let vehicle: String?
 }
 
 struct OrderStatusResponse: Decodable { let order: APIOrderStatus }
@@ -102,3 +105,33 @@ extension OrderStatus {
         }
     }
 }
+
+// MARK: Prazo e confiança (cotação, avaliação, problemas)
+
+/// POST /v1/orders/quote
+struct QuoteBody: Encodable, Equatable {
+    let storeId: String
+    let addressId: String
+    let items: [OrderBody.Item]
+}
+struct QuoteResponse: Decodable { let quote: APIQuote }
+struct APIQuote: Decodable, Equatable {
+    let subtotalCents: Int
+    let deliveryFeeCents: Int
+    let totalCents: Int
+    let vehicle: String?
+    let etaMinutes: Int?
+    let promisedAt: String?
+    let missingForFreeDeliveryCents: Int?
+    let problems: [String]
+
+    var promisedDate: Date? { DeliveryTime.parse(promisedAt) }
+    var deliveryVehicle: DeliveryVehicle? { vehicle.flatMap(DeliveryVehicle.init(rawValue:)) }
+}
+
+extension OrderBody.Item: Equatable {}
+
+/// POST /v1/orders/:id/review
+struct ReviewBody: Encodable { let rating: Int; let comment: String? }
+/// POST /v1/orders/:id/issues
+struct IssueBody: Encodable { let kind: String; let productId: String?; let description: String? }

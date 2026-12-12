@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Finalizar pedido: endereço, pagamento e resumo. Abre como sheet a partir do carrinho.
+/// Finalizar pedido: prazo, endereço, substituição, pagamento e resumo. Abre como sheet a partir do carrinho.
 struct CheckoutView: View {
     @Environment(CartStore.self) private var cart
     @Environment(OrderStore.self) private var orders
@@ -19,6 +19,10 @@ struct CheckoutView: View {
     @State private var payment: PaymentMethod = .pix
     @State private var needsChange = false
     @State private var changeFor = ""
+    @State private var substitution: SubstitutionPolicy = .call
+    /// Cotação do servidor (só online e com login): prazo, veículo, taxa e problemas.
+    @State private var quote: APIQuote?
+    @State private var quoteError: String?
     @FocusState private var focusedField: Field?
 
     private enum Field { case notes, change }
@@ -31,17 +35,48 @@ struct CheckoutView: View {
     private var changeError: String? {
         guard payment == .cash, needsChange, !changeFor.isEmpty else { return nil }
         guard let cents = changeForCents else { return "Digite um valor, por exemplo 200." }
-        return cents < cart.totalCents ? "O troco precisa ser maior que o total." : nil
+        return cents < totalCents ? "O troco precisa ser maior que o total." : nil
     }
     private var canPlace: Bool {
         !cart.isEmpty && account.selectedAddress != nil && changeError == nil && !isPlacing
             && cart.missingForMinimumCents == 0 && !(backend.isOnline && !backend.isLoggedIn)
             && !(payment == .cash && needsChange && changeForCents == nil)
+            && (quote?.problems.isEmpty ?? true)
+    }
+
+    /// Muda quando algo que altera a cotação muda: itens, endereço ou login.
+    private struct QuoteKey: Equatable {
+        let items: [String]
+        let addressID: UUID?
+        let canQuote: Bool
+    }
+    private var quoteKey: QuoteKey {
+        QuoteKey(items: cart.items.map { "\($0.product.id)x\($0.quantity)" },
+                 addressID: account.selectedAddress?.id,
+                 canQuote: backend.isOnline && backend.isLoggedIn && catalog.storeID != nil)
+    }
+
+    private var deliveryFeeCents: Int { quote?.deliveryFeeCents ?? cart.deliveryFeeCents }
+    private var totalCents: Int { quote?.totalCents ?? cart.totalCents }
+
+    /// "Chega até": o do servidor ou, offline, o fim da faixa de prazo da loja a partir de agora.
+    private var promisedAt: Date? {
+        if backend.isOnline { return quote?.promisedDate }
+        return DeliveryTime.offlinePromise(eta: catalog.pricing.eta)
+    }
+
+    private var placeButtonTitle: String {
+        if let promisedAt {
+            return "Pedir · chega até \(DeliveryTime.clock(promisedAt)) · \(Money.format(cents: totalCents))"
+        }
+        return "Fazer pedido · \(Money.format(cents: totalCents))"
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                deliveryPromiseSection
+
                 Section {
                     if let address = account.selectedAddress {
                         NavigationLink {
@@ -70,6 +105,28 @@ struct CheckoutView: View {
                     } else {
                         Label("\(catalog.storeName) · entrega em \(catalog.pricing.eta)", systemImage: "clock")
                     }
+                }
+
+                Section {
+                    Picker("Se faltar algum item", selection: $substitution) {
+                        ForEach(SubstitutionPolicy.allCases) { policy in
+                            Label {
+                                VStack(alignment: .leading, spacing: Spacing.xs) {
+                                    Text(policy.title)
+                                    Text(policy.detail)
+                                        .font(.inter(.caption))
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: policy.symbol)
+                            }
+                            .tag(policy)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Se faltar algum item")
                 }
 
                 Section {
@@ -102,9 +159,9 @@ struct CheckoutView: View {
                     LabeledContent("Itens", value: "\(cart.count)")
                     LabeledContent("Subtotal", value: Money.format(cents: cart.subtotalCents))
                     LabeledContent("Entrega",
-                                   value: cart.deliveryFeeCents == 0 ? "Grátis" : Money.format(cents: cart.deliveryFeeCents))
+                                   value: deliveryFeeCents == 0 ? "Grátis" : Money.format(cents: deliveryFeeCents))
                     LabeledContent {
-                        Text(Money.format(cents: cart.totalCents)).font(.inter(.body, .bold))
+                        Text(Money.format(cents: totalCents)).font(.inter(.body, .bold))
                     } label: {
                         Text("Total").font(.inter(.body, .bold))
                     }
@@ -127,7 +184,9 @@ struct CheckoutView: View {
                         if isPlacing {
                             ProgressView()
                         } else {
-                            Text("Fazer pedido · \(Money.format(cents: cart.totalCents))")
+                            Text(placeButtonTitle)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -138,12 +197,68 @@ struct CheckoutView: View {
                 .bottomBarBackground()
             }
             .sheet(isPresented: $isAddingAddress) { AddressFormView() }
+            .task(id: quoteKey) { await refreshQuote() }
             .alert("Não deu para fazer o pedido", isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "")
             }
+        }
+    }
+
+    /// Prazo no topo: "Chega até 14:40", veículo e o que fazer se atrasar.
+    @ViewBuilder
+    private var deliveryPromiseSection: some View {
+        Section {
+            if let promisedAt {
+                Label {
+                    Text("Chega até \(DeliveryTime.clock(promisedAt))")
+                        .font(.brand(.title3))
+                } icon: {
+                    Image(systemName: "clock.badge.checkmark.fill")
+                        .foregroundStyle(Color.brand)
+                }
+                .accessibilityLabel("Chega até \(DeliveryTime.clock(promisedAt))")
+            } else if quoteKey.canQuote && account.selectedAddress != nil && quoteError == nil {
+                LabeledContent("Calculando o prazo") { ProgressView() }
+            } else {
+                Label("Entrega em \(catalog.pricing.eta)", systemImage: "clock")
+            }
+            if let vehicle = quote?.deliveryVehicle {
+                Label(vehicle.title, systemImage: vehicle.symbol)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(quote?.problems ?? [], id: \.self) { problem in
+                Label(DeliveryTime.problemMessage(problem), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            }
+            if let quoteError {
+                Label(quoteError, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+            }
+        } footer: {
+            Text("Se passar do horário, use \"Reportar problema\" no pedido. A loja vê na hora.")
+        }
+    }
+
+    /// Pede a cotação ao servidor sempre que itens, endereço ou login mudam.
+    private func refreshQuote() async {
+        quoteError = nil
+        guard quoteKey.canQuote, !cart.isEmpty, let address = account.selectedAddress,
+              let storeID = catalog.storeID, let client = backend.client else {
+            quote = nil
+            return
+        }
+        do {
+            let remoteAddress = try await backend.ensureRemote(address)
+            if remoteAddress != address { account.save(remoteAddress) }
+            guard let addressID = remoteAddress.remoteID else { return }
+            quote = try await orders.quote(items: cart.items, addressID: addressID, storeID: storeID, client: client)
+        } catch {
+            if Task.isCancelled { return }
+            quote = nil
+            quoteError = (error as? LocalizedError)?.errorDescription ?? "Não deu para calcular o prazo."
         }
     }
 
@@ -159,7 +274,9 @@ struct CheckoutView: View {
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
             payment: payment,
             changeForCents: changeForCents,
-            deliveryFeeCents: cart.deliveryFeeCents
+            deliveryFeeCents: cart.deliveryFeeCents,
+            substitution: substitution,
+            promisedAt: promisedAt
         )
         cart.clear()
         dismiss()
@@ -183,6 +300,7 @@ struct CheckoutView: View {
                     notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
                     payment: payment,
                     changeForCents: changeForCents,
+                    substitution: substitution,
                     storeID: storeID,
                     storeName: catalog.storeName,
                     client: client

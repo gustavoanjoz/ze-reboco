@@ -38,9 +38,16 @@ struct CartView: View {
         List {
             if cart.missingForFreeDeliveryCents > 0 {
                 Section {
-                    Label("Faltam \(Money.format(cents: cart.missingForFreeDeliveryCents)) para o frete grátis",
-                          systemImage: "shippingbox")
-                        .font(.inter(.subheadline))
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        Label("Faltam \(Money.format(cents: cart.missingForFreeDeliveryCents)) para o frete grátis",
+                              systemImage: "shippingbox")
+                            .font(.inter(.subheadline))
+                        if let freeFrom = cart.pricing.freeFromCents, freeFrom > 0 {
+                            ProgressView(value: Double(min(cart.subtotalCents, freeFrom)), total: Double(freeFrom))
+                                .tint(Color.brand)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
             }
 
