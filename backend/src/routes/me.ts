@@ -36,6 +36,10 @@ interface AddressInput {
   cep: string;
   lat: number;
   lng: number;
+  recipient_name?: string;
+  recipient_phone?: string;
+  reference?: string;
+  place_type?: 'casa' | 'obra' | 'loja' | 'outro';
 }
 
 meRoutes.post('/addresses', async (c) => {
@@ -44,12 +48,16 @@ meRoutes.post('/addresses', async (c) => {
     if (!a[k]) throw new HTTPException(400, { message: `missing_${k}` });
   }
   if (!Number.isFinite(a.lat) || !Number.isFinite(a.lng)) throw new HTTPException(400, { message: 'lat_lng_required' });
+  const placeType = a.place_type ?? 'casa';
+  if (!['casa', 'obra', 'loja', 'outro'].includes(placeType)) throw new HTTPException(400, { message: 'invalid_place_type' });
   const id = newId('a');
   await c.env.DB.prepare(
-    `INSERT INTO addresses (id, user_id, label, street, number, complement, district, city, state, cep, lat, lng)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO addresses (id, user_id, label, street, number, complement, district, city, state, cep, lat, lng,
+                            recipient_name, recipient_phone, reference, place_type)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, c.var.user.id, a.label ?? 'Casa', a.street, a.number, a.complement ?? null, a.district, a.city, a.state, a.cep, a.lat, a.lng)
+    .bind(id, c.var.user.id, a.label ?? 'Casa', a.street, a.number, a.complement ?? null, a.district, a.city, a.state, a.cep,
+      a.lat, a.lng, a.recipient_name ?? null, a.recipient_phone ?? null, a.reference ?? null, placeType)
     .run();
   return c.json({ id }, 201);
 });

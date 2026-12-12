@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Env, OrderStatus, SessionUser } from '../types';
-import { distanceKm, newId, nowIso } from '../util';
+import { quoteCart, type QuoteInput } from '../quote';
+import { newId, nowIso, parseJson } from '../util';
 
 /** Quem pode levar o pedido de um status para outro. */
 const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Array<'customer' | 'store'>>>> = {
@@ -43,7 +44,10 @@ export async function changeStatus(env: Env, user: SessionUser, orderId: string,
 
   const at = nowIso();
   const stmts = [
-    env.DB.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?').bind(to, at, orderId, order.status),
+    env.DB.prepare(
+      `UPDATE orders SET status = ?, updated_at = ?, delivered_at = CASE WHEN ? = 'delivered' THEN ? ELSE delivered_at END
+       WHERE id = ? AND status = ?`,
+    ).bind(to, at, to, at, orderId, order.status),
     env.DB.prepare('INSERT INTO order_events (order_id, status, actor_id, created_at) VALUES (?, ?, ?, ?)').bind(orderId, to, user.id, at),
   ];
   if (to === 'canceled' || to === 'rejected') {
@@ -65,63 +69,44 @@ export async function changeStatus(env: Env, user: SessionUser, orderId: string,
 
 export const orderRoutes = new Hono<AppEnv>();
 
-interface CreateOrderInput {
-  store_id: string;
-  address_id: string;
-  items: Array<{ product_id: string; qty: number }>;
+const PAYMENT_METHODS = ['pix_on_delivery', 'cash', 'card_on_delivery'];
+const SUBSTITUTION = ['similar', 'call', 'remove'];
+
+interface CreateOrderInput extends QuoteInput {
   payment_method: 'pix_on_delivery' | 'cash' | 'card_on_delivery';
+  substitution_policy?: 'similar' | 'call' | 'remove';
   change_for_cents?: number;
   notes?: string;
 }
+
+/** Cotação do carrinho para o checkout: taxa, veículo, frete grátis e "chega até". Não reserva nada. */
+orderRoutes.post('/quote', async (c) => {
+  const input = await c.req.json<QuoteInput>();
+  const { quote } = await quoteCart(c.env.DB, c.var.user.id, input);
+  return c.json({ quote });
+});
 
 orderRoutes.post('/', async (c) => {
   const input = await c.req.json<CreateOrderInput>();
   const db = c.env.DB;
   const user = c.var.user;
 
-  if (!input.items?.length || input.items.length > 50) throw new HTTPException(400, { message: 'invalid_items' });
-  if (!['pix_on_delivery', 'cash', 'card_on_delivery'].includes(input.payment_method)) {
-    throw new HTTPException(400, { message: 'invalid_payment_method' });
-  }
-  const qtyById = new Map<string, number>();
-  for (const it of input.items) {
-    if (!Number.isInteger(it.qty) || it.qty < 1 || it.qty > 999) throw new HTTPException(400, { message: 'invalid_qty' });
-    qtyById.set(it.product_id, (qtyById.get(it.product_id) ?? 0) + it.qty);
-  }
+  if (!PAYMENT_METHODS.includes(input.payment_method)) throw new HTTPException(400, { message: 'invalid_payment_method' });
+  const substitution = input.substitution_policy ?? 'call';
+  if (!SUBSTITUTION.includes(substitution)) throw new HTTPException(400, { message: 'invalid_substitution_policy' });
 
-  const [store, address] = await Promise.all([
-    db.prepare('SELECT * FROM stores WHERE id = ?').bind(input.store_id).first<Record<string, any>>(),
-    db.prepare('SELECT * FROM addresses WHERE id = ? AND user_id = ?').bind(input.address_id, user.id).first<Record<string, any>>(),
-  ]);
-  if (!store) throw new HTTPException(404, { message: 'store_not_found' });
-  if (!store.is_open) throw new HTTPException(409, { message: 'store_closed' });
-  if (!address) throw new HTTPException(404, { message: 'address_not_found' });
-  if (distanceKm(store.lat, store.lng, address.lat, address.lng) > store.delivery_radius_km) {
-    throw new HTTPException(409, { message: 'out_of_delivery_area' });
+  const { store, address, products, qtyById, quote } = await quoteCart(db, user.id, input);
+  if (quote.problems.length) {
+    throw new HTTPException(409, { message: quote.problems[0], cause: quote.out_of_stock });
   }
-
-  const ids = [...qtyById.keys()];
-  const { results: products } = await db
-    .prepare(
-      `SELECT id, name, unit, price_cents, stock_qty FROM products
-       WHERE store_id = ? AND is_active = 1 AND id IN (${ids.map(() => '?').join(',')})`,
-    )
-    .bind(store.id, ...ids)
-    .all<{ id: string; name: string; unit: string; price_cents: number; stock_qty: number }>();
-  if (products.length !== ids.length) throw new HTTPException(409, { message: 'product_unavailable' });
-  for (const p of products) {
-    if (p.stock_qty < qtyById.get(p.id)!) throw new HTTPException(409, { message: 'out_of_stock', cause: p.id });
-  }
-
-  const subtotal = products.reduce((sum, p) => sum + p.price_cents * qtyById.get(p.id)!, 0);
-  if (subtotal < store.min_order_cents) throw new HTTPException(409, { message: 'below_min_order' });
-  const total = subtotal + store.delivery_fee_cents;
 
   const orderId = newId('o');
   const at = nowIso();
   const deliveryAddress = JSON.stringify({
     label: address.label, street: address.street, number: address.number, complement: address.complement,
     district: address.district, city: address.city, state: address.state, cep: address.cep,
+    recipient_name: address.recipient_name, recipient_phone: address.recipient_phone,
+    reference: address.reference, place_type: address.place_type,
   });
 
   // D1 executa o batch como uma transação.
@@ -130,11 +115,12 @@ orderRoutes.post('/', async (c) => {
       .prepare(
         `INSERT INTO orders (id, customer_id, store_id, status, delivery_address, delivery_lat, delivery_lng,
                              subtotal_cents, delivery_fee_cents, total_cents, payment_method, change_for_cents, notes,
-                             created_at, updated_at)
-         VALUES (?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             promised_at, vehicle, substitution_policy, total_weight_g, created_at, updated_at)
+         VALUES (?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(orderId, user.id, store.id, deliveryAddress, address.lat, address.lng, subtotal, store.delivery_fee_cents,
-        total, input.payment_method, input.change_for_cents ?? null, input.notes ?? null, at, at),
+      .bind(orderId, user.id, store.id, deliveryAddress, address.lat, address.lng, quote.subtotal_cents,
+        quote.delivery_fee_cents, quote.total_cents, input.payment_method, input.change_for_cents ?? null,
+        input.notes ?? null, quote.promised_at, quote.vehicle, substitution, quote.total_weight_g, at, at),
     ...products.map((p) =>
       db
         .prepare('INSERT INTO order_items (order_id, product_id, name_snapshot, unit, unit_price_cents, qty) VALUES (?, ?, ?, ?, ?, ?)')
@@ -147,12 +133,22 @@ orderRoutes.post('/', async (c) => {
   ]);
   // Suposição de piloto: a corrida entre dois pedidos do último item é rara; a loja pode rejeitar o pedido.
 
-  return c.json({ id: orderId, status: 'placed', subtotal_cents: subtotal, delivery_fee_cents: store.delivery_fee_cents, total_cents: total }, 201);
+  return c.json({
+    id: orderId,
+    status: 'placed',
+    subtotal_cents: quote.subtotal_cents,
+    delivery_fee_cents: quote.delivery_fee_cents,
+    total_cents: quote.total_cents,
+    promised_at: quote.promised_at,
+    vehicle: quote.vehicle,
+    substitution_policy: substitution,
+  }, 201);
 });
 
 orderRoutes.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT o.id, o.store_id, s.name AS store_name, o.status, o.total_cents, o.created_at
+    `SELECT o.id, o.store_id, s.name AS store_name, o.status, o.total_cents, o.promised_at, o.delivered_at, o.created_at,
+            (SELECT rating FROM order_reviews r WHERE r.order_id = o.id) AS rating
      FROM orders o JOIN stores s ON s.id = o.store_id
      WHERE o.customer_id = ? ORDER BY o.created_at DESC LIMIT 30`,
   )
@@ -163,12 +159,18 @@ orderRoutes.get('/', async (c) => {
 
 orderRoutes.get('/:id', async (c) => {
   const { order } = await loadOrderFor(c.env, c.var.user, c.req.param('id'));
-  const [{ results: items }, { results: events }] = await Promise.all([
-    c.env.DB.prepare('SELECT product_id, name_snapshot AS name, unit, unit_price_cents, qty FROM order_items WHERE order_id = ?').bind(order.id).all(),
-    c.env.DB.prepare('SELECT status, created_at FROM order_events WHERE order_id = ? ORDER BY id').bind(order.id).all(),
+  const db = c.env.DB;
+  const [{ results: items }, { results: events }, review, { results: issues }] = await Promise.all([
+    db.prepare('SELECT product_id, name_snapshot AS name, unit, unit_price_cents, qty FROM order_items WHERE order_id = ?').bind(order.id).all(),
+    db.prepare('SELECT status, created_at FROM order_events WHERE order_id = ? ORDER BY id').bind(order.id).all(),
+    db.prepare('SELECT rating, comment, created_at FROM order_reviews WHERE order_id = ?').bind(order.id).first(),
+    db.prepare('SELECT id, kind, product_id, description, photo_key, status, resolution, created_at FROM order_issues WHERE order_id = ? ORDER BY created_at').bind(order.id).all(),
   ]);
   const { store_owner_id: _hidden, ...rest } = order;
-  return c.json({ order: { ...rest, delivery_address: JSON.parse(order.delivery_address as string), items, events } });
+  const onTime = order.delivered_at && order.promised_at ? (order.delivered_at as string) <= (order.promised_at as string) : null;
+  return c.json({
+    order: { ...rest, delivery_address: parseJson(order.delivery_address, {}), on_time: onTime, items, events, review, issues },
+  });
 });
 
 orderRoutes.post('/:id/cancel', async (c) => c.json(await changeStatus(c.env, c.var.user, c.req.param('id'), 'canceled')));
@@ -179,4 +181,54 @@ orderRoutes.get('/:id/live', async (c) => {
   const { order } = await loadOrderFor(c.env, c.var.user, c.req.param('id'));
   const stub = c.env.ORDER_LIVE.get(c.env.ORDER_LIVE.idFromName(order.id));
   return stub.fetch('https://order-live/connect', { headers: { Upgrade: 'websocket' } });
+});
+
+/** Avaliação de 1 toque, só do cliente e só depois de entregue. */
+orderRoutes.post('/:id/review', async (c) => {
+  const { order, side } = await loadOrderFor(c.env, c.var.user, c.req.param('id'));
+  if (side !== 'customer') throw new HTTPException(403, { message: 'forbidden' });
+  if (order.status !== 'delivered') throw new HTTPException(409, { message: 'not_delivered' });
+  const { rating, comment } = await c.req.json<{ rating: number; comment?: string }>();
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HTTPException(400, { message: 'invalid_rating' });
+  await c.env.DB.prepare(
+    `INSERT INTO order_reviews (order_id, rating, comment) VALUES (?, ?, ?)
+     ON CONFLICT(order_id) DO UPDATE SET rating = excluded.rating, comment = excluded.comment`,
+  )
+    .bind(order.id, rating, comment?.slice(0, 500) ?? null)
+    .run();
+  return c.json({ ok: true });
+});
+
+const ISSUE_KINDS = ['missing_item', 'wrong_item', 'damaged', 'late', 'other'];
+
+/** "Reportar problema" no pedido. A foto vai depois, em PUT .../issues/:issueId/photo. */
+orderRoutes.post('/:id/issues', async (c) => {
+  const { order, side } = await loadOrderFor(c.env, c.var.user, c.req.param('id'));
+  if (side !== 'customer') throw new HTTPException(403, { message: 'forbidden' });
+  if (!['out_for_delivery', 'delivered'].includes(order.status)) throw new HTTPException(409, { message: 'too_early_to_report' });
+  const b = await c.req.json<{ kind: string; product_id?: string; description?: string }>();
+  if (!ISSUE_KINDS.includes(b.kind)) throw new HTTPException(400, { message: 'invalid_kind' });
+  const id = newId('i');
+  await c.env.DB.prepare(
+    'INSERT INTO order_issues (id, order_id, reporter_id, kind, product_id, description) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+    .bind(id, order.id, c.var.user.id, b.kind, b.product_id ?? null, (b.description ?? '').slice(0, 1000))
+    .run();
+  return c.json({ id }, 201);
+});
+
+orderRoutes.put('/:id/issues/:issueId/photo', async (c) => {
+  if (!c.env.IMAGES) throw new HTTPException(503, { message: 'images_disabled' });
+  const { order, side } = await loadOrderFor(c.env, c.var.user, c.req.param('id'));
+  if (side !== 'customer') throw new HTTPException(403, { message: 'forbidden' });
+  const type = c.req.header('Content-Type') ?? '';
+  if (!['image/jpeg', 'image/heic', 'image/png', 'image/webp'].includes(type)) throw new HTTPException(415, { message: 'unsupported_image' });
+  const len = Number(c.req.header('Content-Length') ?? 0);
+  if (!len || len > 1_000_000) throw new HTTPException(413, { message: 'image_too_large' });
+  const issueId = c.req.param('issueId');
+  const key = `issues/${order.id}/${issueId}/${crypto.randomUUID()}`;
+  const res = await c.env.DB.prepare('UPDATE order_issues SET photo_key = ? WHERE id = ? AND order_id = ?').bind(key, issueId, order.id).run();
+  if (!res.meta.changes) throw new HTTPException(404, { message: 'issue_not_found' });
+  await c.env.IMAGES.put(key, c.req.raw.body!, { httpMetadata: { contentType: type } });
+  return c.json({ photo_key: key, url: `/img/${key}` });
 });

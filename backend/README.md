@@ -11,7 +11,7 @@ cd backend
 npm install
 echo "ENVIRONMENT=development" > .dev.vars   # faz /auth/email/start devolver o código
 npm run db:migrate:local
-npm run db:seed:local
+npm run db:seed:local                      # seeds/0001 e 0002
 npm run dev                                  # http://localhost:8787
 ```
 
@@ -29,22 +29,32 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil |
 | `GET/POST /v1/me/addresses` · `DELETE /v1/me/addresses/:id` | sim | Endereços (com `lat`, `lng`) |
 | `GET /v1/categories` | não | Categorias (`icon` = SF Symbol) |
-| `GET /v1/stores?lat=&lng=` | não | Lojas que entregam no ponto, com `distance_km` |
+| `GET /v1/stores?lat=&lng=` | não | Lojas que entregam no ponto, com `distance_km` e `eta_minutes` (moto, calculado) |
 | `GET /v1/stores/:id` | não | Detalhe da loja |
-| `GET /v1/stores/:id/products?category=&q=&offset=` | não | Produtos, 30 por página, `next_offset` |
-| `POST /v1/orders` `{store_id, address_id, payment_method, items:[{product_id, qty}], change_for_cents?, notes?}` | sim | Cria pedido; valida loja aberta, raio, estoque e pedido mínimo |
+| `GET /v1/stores/:id/products?category=&q=&offset=` | não | Produtos, 30 por página, `next_offset`. `q` usa busca FTS5 sem acento, por prefixo e com sinônimos do balcão (teflon = veda, cabo = fio...) |
+| `POST /v1/orders/quote` `{store_id, address_id, items}` | sim | Cotação do checkout: taxa, `vehicle` (moto/carro), frete grátis, `missing_for_free_delivery_cents`, `eta_minutes`, `promised_at` e `problems` |
+| `POST /v1/orders` `{store_id, address_id, payment_method, substitution_policy?, items:[{product_id, qty}], change_for_cents?, notes?}` | sim | Cria pedido com o mesmo cálculo da cotação; recusa se `problems` não estiver vazio |
 | `GET /v1/orders` · `GET /v1/orders/:id` | sim | Lista e detalhe (com itens e eventos) |
 | `POST /v1/orders/:id/cancel` | sim | Cliente cancela enquanto `placed` |
+| `POST /v1/orders/:id/review` `{rating 1-5, comment?}` | sim | Avaliação de 1 toque, depois de entregue |
+| `POST /v1/orders/:id/issues` `{kind, product_id?, description?}` | sim | Reportar problema (`missing_item`, `wrong_item`, `damaged`, `late`, `other`) |
+| `PUT /v1/orders/:id/issues/:issueId/photo` | sim | Foto do problema no R2 (503 `images_disabled` enquanto o R2 estiver desligado) |
 | `GET /v1/orders/:id/live` (WebSocket) | sim | Recebe `{order_id, status, at}` a cada mudança |
-| `PATCH /v1/merchant/store` | lojista | Abre/fecha loja, taxas |
+| `PATCH /v1/merchant/store` | lojista | Abre/fecha loja, taxas, `prep_minutes`, `car_delivery_fee_cents`, `free_delivery_over_cents`, limites da moto |
 | `GET /v1/merchant/orders?status=` | lojista | Pedidos da loja |
 | `POST /v1/merchant/orders/:id/status` `{status}` | lojista | Avança o status |
-| `GET/POST /v1/merchant/products` · `PATCH/DELETE /v1/merchant/products/:id` | lojista | Catálogo |
+| `GET/POST /v1/merchant/products` · `PATCH/DELETE /v1/merchant/products/:id` | lojista | Catálogo, com `sku`, `ean`, `weight_g`, medidas em cm e `attributes` (JSON) |
+| `GET /v1/merchant/issues?status=open` · `POST /v1/merchant/issues/:id/resolve` | lojista | Problemas reportados |
+| `GET /v1/merchant/metrics?days=30` | lojista | % no prazo, nota média, % com problema, recompra em 30 dias |
 | `PUT /v1/merchant/products/:id/image` (corpo = imagem, até 1 MB) | lojista | Foto no R2 |
 | `GET /img/<image_key>` | não | Serve a foto com cache longo |
 
 Status do pedido: `placed` → `accepted` → `preparing` → `out_for_delivery` → `delivered`; saídas `canceled` e `rejected` (devolvem o estoque).
 `payment_method`: `pix_on_delivery`, `cash`, `card_on_delivery` (pagamento fora do app no piloto).
+`substitution_policy`: `similar` (troca por similar), `call` (avisar antes, padrão), `remove` (tirar o item).
+
+Prazo e veículo são decididos no servidor: moto se o peso total cabe em `moto_max_weight_g` e a maior medida em `moto_max_length_cm`, senão carro (se a loja tiver `car_delivery_fee_cents`). `eta_minutes` = separação da loja + trajeto (moto 25 km/h, carro 18 km/h, suposição a calibrar) + 5 de folga, arredondado de 5 em 5. Produto sem peso cadastrado conta como 0 kg.
+Endereços aceitam `recipient_name`, `recipient_phone`, `reference` e `place_type` (`casa`, `obra`, `loja`, `outro`); o pedido guarda uma cópia.
 
 ## Publicar
 
@@ -56,7 +66,8 @@ npm install
 npx wrangler login                        # abre o navegador para autorizar
 npx wrangler d1 create ze-reboco          # copie o database_id para wrangler.toml
 npx wrangler d1 migrations apply ze-reboco --remote
-npx wrangler d1 execute ze-reboco --remote --file=./seed.sql   # loja de exemplo no centro de SP
+npx wrangler d1 execute ze-reboco --remote --file=./seeds/0001_exemplo.sql   # loja de exemplo no centro de SP
+npx wrangler d1 execute ze-reboco --remote --file=./seeds/0002_exemplo.sql
 npm run deploy                            # https://ze-reboco-api.<conta>.workers.dev
 ```
 

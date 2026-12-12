@@ -21,3 +21,22 @@ export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: numbe
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
+
+/** Velocidade média urbana usada no prazo (km/h). Suposição a calibrar com entregas reais. */
+const SPEED_KMH = { moto: 25, carro: 18 } as const;
+export type Vehicle = keyof typeof SPEED_KMH;
+
+/** Minutos até a entrega: separação + trajeto + 5 de folga, arredondado para cima de 5 em 5. */
+export function etaMinutes(prepMinutes: number, km: number, vehicle: Vehicle): number {
+  const travel = (km / SPEED_KMH[vehicle]) * 60;
+  return Math.ceil((prepMinutes + travel + 5) / 5) * 5;
+}
+
+export function parseJson<T>(text: unknown, fallback: T): T {
+  if (typeof text !== 'string') return fallback;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
+}

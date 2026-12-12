@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv } from '../types';
-import { distanceKm } from '../util';
+import { distanceKm, etaMinutes, parseJson } from '../util';
 
 export const catalogRoutes = new Hono<AppEnv>();
 
@@ -21,7 +21,8 @@ interface StoreRow {
   delivery_radius_km: number;
   min_order_cents: number;
   delivery_fee_cents: number;
-  eta_minutes: number;
+  prep_minutes: number;
+  free_delivery_over_cents: number | null;
   logo_key: string | null;
   is_open: number;
 }
@@ -36,14 +37,18 @@ catalogRoutes.get('/stores', async (c) => {
   const dLat = maxKm / 111;
   const dLng = maxKm / (111 * Math.cos((lat * Math.PI) / 180));
   const { results } = await c.env.DB.prepare(
-    `SELECT id, name, lat, lng, delivery_radius_km, min_order_cents, delivery_fee_cents, eta_minutes, logo_key, is_open
+    `SELECT id, name, lat, lng, delivery_radius_km, min_order_cents, delivery_fee_cents, prep_minutes, free_delivery_over_cents, logo_key, is_open
      FROM stores WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?`,
   )
     .bind(lat - dLat, lat + dLat, lng - dLng, lng + dLng)
     .all<StoreRow>();
 
   const stores = results
-    .map((s) => ({ ...s, is_open: s.is_open === 1, distance_km: Number(distanceKm(lat, lng, s.lat, s.lng).toFixed(2)) }))
+    .map((s) => {
+      const km = distanceKm(lat, lng, s.lat, s.lng);
+      // eta_minutes = prazo de moto até este ponto (separação + trajeto).
+      return { ...s, is_open: s.is_open === 1, distance_km: Number(km.toFixed(2)), eta_minutes: etaMinutes(s.prep_minutes, km, 'moto') };
+    })
     .filter((s) => s.distance_km <= s.delivery_radius_km)
     .sort((a, b) => Number(b.is_open) - Number(a.is_open) || a.distance_km - b.distance_km);
   return c.json({ stores });
@@ -52,7 +57,8 @@ catalogRoutes.get('/stores', async (c) => {
 catalogRoutes.get('/stores/:id', async (c) => {
   const store = await c.env.DB.prepare(
     `SELECT id, name, phone, street, number, district, city, state, lat, lng, delivery_radius_km,
-            min_order_cents, delivery_fee_cents, eta_minutes, logo_key, is_open
+            min_order_cents, delivery_fee_cents, car_delivery_fee_cents, free_delivery_over_cents, prep_minutes,
+            moto_max_weight_g, moto_max_length_cm, eta_minutes, logo_key, is_open
      FROM stores WHERE id = ?`,
   )
     .bind(c.req.param('id'))
@@ -61,27 +67,53 @@ catalogRoutes.get('/stores/:id', async (c) => {
   return c.json({ store: { ...store, is_open: store.is_open === 1 } });
 });
 
+const PRODUCT_COLUMNS = `p.id, p.category_id, p.name, p.description, p.brand, p.sku, p.ean, p.unit, p.price_cents,
+  p.stock_qty, p.image_key, p.weight_g, p.length_cm, p.width_cm, p.height_cm, p.attributes`;
+
+export const productOut = (p: Record<string, unknown>) => ({ ...p, attributes: parseJson(p.attributes, {}) });
+
+/** Termos da busca + sinônimos do balcão, já no formato de consulta do FTS5. */
+async function ftsQuery(db: D1Database, q: string): Promise<string | null> {
+  const clean = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').trim();
+  const words = clean.split(/\s+/).filter((w) => w.length > 0).slice(0, 6);
+  if (!words.length) return null;
+  const { results } = await db
+    .prepare(`SELECT term, synonym FROM search_synonyms WHERE term IN (${[clean, ...words].map(() => '?').join(',')})`)
+    .bind(clean, ...words)
+    .all<{ term: string; synonym: string }>();
+  const phrase = (t: string) => `"${t.replace(/"/g, '')}"*`;
+  // Cada palavra (ou um sinônimo dela) precisa aparecer; sinônimo da frase inteira também vale.
+  const perWord = words.map((w) => {
+    const alts = [w, ...results.filter((r) => r.term === w).map((r) => r.synonym)];
+    return `(${alts.map(phrase).join(' OR ')})`;
+  });
+  const whole = results.filter((r) => r.term === clean && words.length > 1).map((r) => phrase(r.synonym));
+  return [perWord.join(' AND '), ...whole].map((x) => `(${x})`).join(' OR ');
+}
+
 catalogRoutes.get('/stores/:id/products', async (c) => {
   const category = c.req.query('category');
   const q = c.req.query('q')?.trim();
   const offset = Math.max(0, Number(c.req.query('offset') ?? 0) || 0);
+  const db = c.env.DB;
 
-  let sql = `SELECT id, category_id, name, description, brand, unit, price_cents, stock_qty, image_key
-             FROM products WHERE store_id = ? AND is_active = 1`;
-  const params: unknown[] = [c.req.param('id')];
+  const match = q ? await ftsQuery(db, q) : null;
+  let sql = match
+    ? `SELECT ${PRODUCT_COLUMNS} FROM products_fts f JOIN products p ON p.rowid = f.rowid
+       WHERE products_fts MATCH ? AND p.store_id = ? AND p.is_active = 1`
+    : `SELECT ${PRODUCT_COLUMNS} FROM products p WHERE p.store_id = ? AND p.is_active = 1`;
+  const params: unknown[] = match ? [match, c.req.param('id')] : [c.req.param('id')];
+  if (q && !match) return c.json({ products: [], next_offset: null });
   if (category) {
-    sql += ' AND category_id = ?';
+    sql += ' AND p.category_id = ?';
     params.push(category);
   }
-  if (q) {
-    sql += ' AND name LIKE ?';
-    params.push(`%${q.replace(/[%_]/g, '')}%`);
-  }
-  sql += ' ORDER BY name LIMIT ? OFFSET ?';
+  sql += match ? ' ORDER BY bm25(products_fts), p.name' : ' ORDER BY p.name';
+  sql += ' LIMIT ? OFFSET ?';
   params.push(PAGE + 1, offset);
 
-  const { results } = await c.env.DB.prepare(sql).bind(...params).all();
+  const { results } = await db.prepare(sql).bind(...params).all();
   const hasMore = results.length > PAGE;
   c.header('Cache-Control', 'public, max-age=60');
-  return c.json({ products: results.slice(0, PAGE), next_offset: hasMore ? offset + PAGE : null });
+  return c.json({ products: results.slice(0, PAGE).map(productOut), next_offset: hasMore ? offset + PAGE : null });
 });
