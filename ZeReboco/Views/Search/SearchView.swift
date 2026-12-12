@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Aba Busca: campo de busca nativo (`.searchable`) sobre a lista de produtos.
 struct SearchView: View {
+    @Environment(CatalogStore.self) private var catalog
     @State private var query = ""
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
-    private var results: [Product] { SampleData.search(trimmedQuery) }
+    private var results: [Product] { catalog.search(trimmedQuery) }
 
     var body: some View {
         NavigationStack {
@@ -37,7 +38,7 @@ struct SearchView: View {
     private var suggestions: some View {
         List {
             Section("Sugestões") {
-                ForEach(SampleData.searchSuggestions, id: \.self) { term in
+                ForEach(catalog.searchSuggestions, id: \.self) { term in
                     Button {
                         query = term
                     } label: {
@@ -47,7 +48,7 @@ struct SearchView: View {
                 }
             }
             Section("Categorias") {
-                ForEach(SampleData.categories) { category in
+                ForEach(catalog.categories) { category in
                     NavigationLink(value: category) {
                         Label {
                             Text(category.name)
@@ -64,5 +65,5 @@ struct SearchView: View {
 }
 
 #Preview {
-    SearchView().environment(CartStore(persists: false)).tint(.brand)
+    SearchView().environment(CartStore(persists: false)).environment(CatalogStore()).tint(.brand)
 }

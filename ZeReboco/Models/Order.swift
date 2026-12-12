@@ -26,7 +26,12 @@ enum PaymentMethod: String, CaseIterable, Identifiable, Codable {
 }
 
 enum OrderStatus: Int, CaseIterable, Comparable, Codable {
-    case received, preparing, onTheWay, delivered
+    case received, preparing, onTheWay, delivered, canceled
+
+    /// Etapas mostradas na linha do tempo (cancelado fica de fora).
+    static let steps: [OrderStatus] = [.received, .preparing, .onTheWay, .delivered]
+
+    var isFinished: Bool { self == .delivered || self == .canceled }
 
     var title: String {
         switch self {
@@ -34,6 +39,7 @@ enum OrderStatus: Int, CaseIterable, Comparable, Codable {
         case .preparing: "Separando os itens"
         case .onTheWay: "Saiu para entrega"
         case .delivered: "Entregue"
+        case .canceled: "Cancelado"
         }
     }
 
@@ -43,6 +49,7 @@ enum OrderStatus: Int, CaseIterable, Comparable, Codable {
         case .preparing: "shippingbox.fill"
         case .onTheWay: "bicycle"
         case .delivered: "house.fill"
+        case .canceled: "xmark.circle.fill"
         }
     }
 
@@ -60,6 +67,9 @@ struct Order: Identifiable, Hashable, Codable {
     let changeForCents: Int?
     let deliveryFeeCents: Int
     var status: OrderStatus
+    /// Id do pedido no servidor; nil = pedido simulado (modo offline).
+    var remoteID: String?
+    var storeName: String?
 
     var subtotalCents: Int { items.reduce(0) { $0 + $1.totalCents } }
     var totalCents: Int { subtotalCents + deliveryFeeCents }

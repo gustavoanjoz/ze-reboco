@@ -87,22 +87,6 @@ enum SampleData {
 }
 
 extension SampleData {
-    /// Busca simples, sem diferenciar maiúsculas nem acentos ("eletrica" acha "Elétrica").
-    /// Procura no nome, na descrição e no nome da categoria. Todas as palavras precisam bater.
-    static func search(_ query: String) -> [Product] {
-        let terms = query
-            .split(whereSeparator: \.isWhitespace)
-            .map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "pt_BR")) }
-        guard !terms.isEmpty else { return [] }
-
-        return products.filter { product in
-            let haystack = [product.name, product.detail, category(for: product)?.name ?? ""]
-                .joined(separator: " ")
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "pt_BR"))
-            return terms.allSatisfy { haystack.contains($0) }
-        }
-    }
-
-    /// Sugestões mostradas antes de digitar.
+    /// Sugestões mostradas na busca antes de digitar.
     static let searchSuggestions = ["lâmpada", "tanque", "veda rosca", "pulverizador", "puxador", "fita de led"]
 }

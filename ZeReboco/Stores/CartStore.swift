@@ -21,6 +21,9 @@ final class CartStore {
 
     private let persists: Bool
 
+    /// Taxas da loja atual (atualizadas pelo catálogo).
+    var pricing = DeliveryPricing.sample
+
     /// - Parameter persists: `false` em previews, para não mexer nos dados salvos.
     init(persists: Bool = true) {
         self.persists = persists
@@ -32,15 +35,20 @@ final class CartStore {
     var subtotalCents: Int { items.reduce(0) { $0 + $1.totalCents } }
 
     var deliveryFeeCents: Int {
-        if isEmpty || subtotalCents >= SampleData.freeDeliveryFromCents { return 0 }
-        return SampleData.deliveryFeeCents
+        if isEmpty { return 0 }
+        if let freeFrom = pricing.freeFromCents, subtotalCents >= freeFrom { return 0 }
+        return pricing.feeCents
     }
 
     var totalCents: Int { subtotalCents + deliveryFeeCents }
 
+    /// Quanto falta para o pedido mínimo da loja (0 se já atingiu).
+    var missingForMinimumCents: Int { max(0, pricing.minOrderCents - subtotalCents) }
+
     /// Quanto falta para o frete grátis (0 se já tem).
     var missingForFreeDeliveryCents: Int {
-        max(0, SampleData.freeDeliveryFromCents - subtotalCents)
+        guard let freeFrom = pricing.freeFromCents else { return 0 }
+        return max(0, freeFrom - subtotalCents)
     }
 
     func quantity(of product: Product) -> Int {

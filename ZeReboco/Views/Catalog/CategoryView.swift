@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Lista de produtos de uma categoria.
 struct CategoryView: View {
+    @Environment(CatalogStore.self) private var catalog
     let category: Category
 
     var body: some View {
-        List(SampleData.products(in: category)) { product in
+        List(catalog.products(in: category)) { product in
             NavigationLink(value: product) {
                 ProductRow(product: product)
             }
@@ -20,5 +21,5 @@ struct CategoryView: View {
     NavigationStack {
         CategoryView(category: SampleData.categories[0])
     }
-    .environment(CartStore(persists: false))
+    .environment(CartStore(persists: false)).environment(CatalogStore())
 }

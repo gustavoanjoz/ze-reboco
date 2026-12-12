@@ -3,6 +3,7 @@ import SwiftUI
 /// Tela de produto, com seletor de quantidade e botão fixo de adicionar ao carrinho.
 struct ProductDetailView: View {
     @Environment(CartStore.self) private var cart
+    @Environment(CatalogStore.self) private var catalog
     @State private var quantity = 1
     @State private var addedCount = 0
 
@@ -16,7 +17,7 @@ struct ProductDetailView: View {
                     .padding(.top)
 
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    if let category = SampleData.category(for: product) {
+                    if let category = catalog.category(for: product) {
                         Text(category.name.uppercased())
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.brandText)
@@ -40,13 +41,13 @@ struct ProductDetailView: View {
 
                 GroupBox {
                     LabeledContent {
-                        Text(SampleData.deliveryETA)
+                        Text(catalog.pricing.eta)
                     } label: {
                         Label("Entrega", systemImage: "clock")
                     }
                     Divider()
                     LabeledContent {
-                        Text(SampleData.storeName)
+                        Text(catalog.storeName)
                     } label: {
                         Label("Vendido por", systemImage: "storefront")
                     }
@@ -81,5 +82,5 @@ struct ProductDetailView: View {
     NavigationStack {
         ProductDetailView(product: SampleData.products[0])
     }
-    .environment(CartStore(persists: false))
+    .environment(CartStore(persists: false)).environment(CatalogStore())
 }

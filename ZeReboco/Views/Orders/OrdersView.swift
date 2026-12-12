@@ -47,7 +47,7 @@ private struct OrderRow: View {
             HStack(spacing: Spacing.md) {
                 Image(systemName: order.status.symbol)
                     .font(.title3)
-                    .foregroundStyle(order.status == .delivered ? Color.secondary : Color.brand)
+                    .foregroundStyle(order.status.isFinished ? Color.secondary : Color.brand)
                     .frame(width: 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -55,7 +55,7 @@ private struct OrderRow: View {
                         .font(.headline)
                     Text(order.status.title)
                         .font(.subheadline)
-                        .foregroundStyle(order.status == .delivered ? Color.secondary : Color.brandText)
+                        .foregroundStyle(order.status.isFinished ? Color.secondary : Color.brandText)
                     Text("\(order.itemCount) \(order.itemCount == 1 ? "item" : "itens") · \(Money.format(cents: order.totalCents))")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -70,5 +70,6 @@ private struct OrderRow: View {
     OrdersView()
         .environment(OrderStore(persists: false))
         .environment(AppRouter())
+        .environment(CatalogStore())
         .tint(.brand)
 }

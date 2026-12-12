@@ -10,6 +10,10 @@ struct Address: Identifiable, Hashable, Codable {
     var neighborhood = ""
     var city = ""
     var state = ""
+    /// Preenchidos ao enviar o endereço para o servidor (lote 7).
+    var remoteID: String?
+    var lat: Double?
+    var lng: Double?
 
     /// "Rua X, 123 - Apto 4"
     var firstLine: String {

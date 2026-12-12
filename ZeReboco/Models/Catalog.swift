@@ -19,11 +19,14 @@ struct Product: Identifiable, Hashable, Codable {
     /// Caminho da foto na CDN (relativo a `SampleData.imageBaseURL`). Sem foto, usa o `symbol`.
     var imagePath: String? = nil
     var isFeatured: Bool = false
+    /// URL completa da foto (produtos vindos da API).
+    var imageURLString: String? = nil
 
     var formattedPrice: String { Money.format(cents: priceCents) }
 
     var imageURL: URL? {
-        imagePath.map { SampleData.imageBaseURL.appending(path: $0) }
+        if let imageURLString { return URL(string: imageURLString) }
+        return imagePath.map { SampleData.imageBaseURL.appending(path: $0) }
     }
 }
 

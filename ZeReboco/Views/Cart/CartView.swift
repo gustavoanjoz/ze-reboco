@@ -108,6 +108,8 @@ private struct CartItemRow: View {
 #Preview {
     CartView()
         .environment(CartStore.preview)
+        .environment(CatalogStore())
+        .environment(BackendStore())
         .environment(OrderStore(persists: false))
         .environment(AppRouter())
         .environment(AccountStore())

@@ -1,0 +1,112 @@
+import CoreLocation
+import Foundation
+import Observation
+
+/// Conexão com o backend: URL do servidor, login por código no e-mail e sincronização de endereços.
+/// Sem URL configurada, o app funciona offline com o catálogo de teste.
+@Observable
+@MainActor
+final class BackendStore {
+    private static let urlKey = "backend.baseURL"
+    private static let emailKey = "backend.email"
+    private static let tokenAccount = "token"
+
+    /// Ex.: https://ze-reboco-api.<conta>.workers.dev. Vazio = modo offline.
+    var baseURLString: String {
+        didSet { UserDefaults.standard.set(baseURLString, forKey: Self.urlKey) }
+    }
+    private(set) var token: String? {
+        didSet { Keychain.save(token, account: Self.tokenAccount) }
+    }
+    private(set) var email: String? {
+        didSet { UserDefaults.standard.set(email, forKey: Self.emailKey) }
+    }
+
+    init() {
+        baseURLString = UserDefaults.standard.string(forKey: Self.urlKey) ?? ""
+        email = UserDefaults.standard.string(forKey: Self.emailKey)
+        token = Keychain.load(account: Self.tokenAccount)
+    }
+
+    var baseURL: URL? {
+        let trimmed = baseURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = URL(string: trimmed),
+              let scheme = url.scheme, ["http", "https"].contains(scheme) else { return nil }
+        return url
+    }
+
+    var isOnline: Bool { baseURL != nil }
+    var isLoggedIn: Bool { token != nil }
+
+    /// Cliente para a API, já com o token quando houver login.
+    var client: APIClient? {
+        baseURL.map { APIClient(baseURL: $0, token: token) }
+    }
+
+    func testConnection() async throws -> Int {
+        guard let client else { throw APIError.network }
+        let response: CategoriesResponse = try await client.send("GET", "v1/categories")
+        return response.categories.count
+    }
+
+    // MARK: Login por código no e-mail
+
+    /// Pede o código. Em desenvolvimento o servidor devolve o código na resposta (`dev_code`).
+    func startLogin(email: String) async throws -> String? {
+        guard let client else { throw APIError.network }
+        let response: EmailStartResponse = try await client.send("POST", "v1/auth/email/start",
+                                                                 body: EmailStartBody(email: email))
+        return response.devCode
+    }
+
+    func verify(email: String, code: String) async throws {
+        guard let client else { throw APIError.network }
+        let response: SessionResponse = try await client.send("POST", "v1/auth/email/verify",
+                                                              body: EmailVerifyBody(email: email, code: code))
+        self.email = email
+        token = response.token
+    }
+
+    func logout() async {
+        if let client, token != nil {
+            _ = try? await client.send("POST", "v1/auth/logout", as: APIClient.Empty.self)
+        }
+        token = nil
+    }
+
+    /// Envia nome e celular do perfil local para o servidor.
+    func syncProfile(_ profile: Profile) async {
+        guard let client, isLoggedIn else { return }
+        _ = try? await client.send("PATCH", "v1/me", body: MePatchBody(name: profile.name, phone: profile.phone),
+                                   as: MeResponse.self)
+    }
+
+    // MARK: Endereços
+
+    /// Garante que o endereço existe no servidor (com latitude e longitude) e devolve a versão atualizada.
+    func ensureRemote(_ address: Address) async throws -> Address {
+        guard let client, isLoggedIn else { throw APIError.notLoggedIn }
+        if address.remoteID != nil { return address }
+        var address = try await Self.geocoded(address)
+        let body = AddressBody(label: address.label, street: address.street, number: address.number,
+                               complement: address.complement.isEmpty ? nil : address.complement,
+                               district: address.neighborhood, city: address.city, state: address.state,
+                               cep: CEPService.digits(address.cep), lat: address.lat ?? 0, lng: address.lng ?? 0)
+        let created: IDResponse = try await client.send("POST", "v1/me/addresses", body: body)
+        address.remoteID = created.id
+        return address
+    }
+
+    /// Preenche latitude e longitude pelo próprio iPhone (gratuito, sem chave).
+    static func geocoded(_ address: Address) async throws -> Address {
+        if address.lat != nil, address.lng != nil { return address }
+        var address = address
+        let query = [address.street, address.number, address.neighborhood, address.city, address.state, "Brasil"]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+        let placemarks = try? await CLGeocoder().geocodeAddressString(query)
+        guard let location = placemarks?.first?.location else { throw APIError.server(status: 0, code: "geocode_failed") }
+        address.lat = location.coordinate.latitude
+        address.lng = location.coordinate.longitude
+        return address
+    }
+}

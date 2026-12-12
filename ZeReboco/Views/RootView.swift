@@ -5,6 +5,14 @@ struct RootView: View {
     @Environment(CartStore.self) private var cart
     @Environment(AppRouter.self) private var router
     @Environment(OrderStore.self) private var orders
+    @Environment(AccountStore.self) private var account
+    @Environment(BackendStore.self) private var backend
+    @Environment(CatalogStore.self) private var catalog
+
+    /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
+    private var catalogKey: String {
+        "\(backend.baseURLString)|\(account.selectedAddress?.id.uuidString ?? "")"
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -29,6 +37,27 @@ struct RootView: View {
             }
         }
         .minimizeTabBarOnScroll()
+        .task(id: catalogKey) { await reloadCatalog() }
+        .task(id: backend.token) {
+            if let client = backend.client, backend.isLoggedIn {
+                await orders.resumeRemote(client: client)
+            }
+        }
+    }
+
+    private func reloadCatalog() async {
+        let previousStore = catalog.storeID
+        if let client = backend.client {
+            await catalog.loadFromAPI(client, near: account.selectedAddress)
+        } else {
+            catalog.useSample()
+        }
+        cart.pricing = catalog.pricing
+        // Itens de outra loja (ou do catálogo de teste) não podem ir para o pedido.
+        if catalog.storeID != previousStore {
+            let ids = Set(catalog.products.map(\.id))
+            if cart.items.contains(where: { !ids.contains($0.product.id) }) { cart.clear() }
+        }
     }
 }
 
@@ -38,5 +67,7 @@ struct RootView: View {
         .environment(OrderStore(persists: false))
         .environment(AppRouter())
         .environment(AccountStore())
+        .environment(BackendStore())
+        .environment(CatalogStore())
         .tint(.brand)
 }

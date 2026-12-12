@@ -4,16 +4,28 @@ import SwiftUI
 struct OrderDetailView: View {
     @Environment(OrderStore.self) private var orders
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(CatalogStore.self) private var catalog
     let orderID: UUID
 
     var body: some View {
         if let order = orders.order(id: orderID) {
             List {
                 Section {
-                    StatusTimeline(status: order.status)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: order.status)
+                    if order.status == .canceled {
+                        Label("Pedido cancelado", systemImage: OrderStatus.canceled.symbol)
+                            .foregroundStyle(.red)
+                    } else {
+                        StatusTimeline(status: order.status)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: order.status)
+                    }
                 } header: {
-                    Text(order.status == .delivered ? "Entregue" : "Previsão: \(SampleData.deliveryETA)")
+                    Text(header(for: order))
+                }
+
+                if let storeName = order.storeName {
+                    Section("Loja") {
+                        Label(storeName, systemImage: "storefront")
+                    }
                 }
 
                 Section("Entrega") {
@@ -53,6 +65,14 @@ struct OrderDetailView: View {
         }
     }
 
+    private func header(for order: Order) -> String {
+        switch order.status {
+        case .delivered: "Entregue"
+        case .canceled: "Cancelado"
+        default: "Previsão: \(catalog.pricing.eta)"
+        }
+    }
+
     private func paymentText(for order: Order) -> String {
         var text = order.payment == .card ? order.payment.title : "\(order.payment.title) na entrega"
         if let change = order.changeForCents {
@@ -69,14 +89,14 @@ private struct StatusTimeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(OrderStatus.allCases, id: \.self) { step in
+            ForEach(OrderStatus.steps, id: \.self) { step in
                 HStack(alignment: .top, spacing: Spacing.md) {
                     VStack(spacing: 0) {
                         Image(systemName: icon(for: step))
                             .font(.title3)
                             .foregroundStyle(step <= status ? Color.brand : Color.secondary)
                             .frame(width: 28, height: 28)
-                        if step != OrderStatus.allCases.last {
+                        if step != OrderStatus.steps.last {
                             Rectangle()
                                 .fill(step < status ? Color.brand : Color(.separator))
                                 .frame(width: 2, height: Spacing.lg)

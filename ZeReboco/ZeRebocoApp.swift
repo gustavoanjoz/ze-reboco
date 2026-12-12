@@ -6,6 +6,8 @@ struct ZeRebocoApp: App {
     @State private var orders = OrderStore()
     @State private var router = AppRouter()
     @State private var account = AccountStore()
+    @State private var backend = BackendStore()
+    @State private var catalog = CatalogStore()
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +16,8 @@ struct ZeRebocoApp: App {
                 .environment(orders)
                 .environment(router)
                 .environment(account)
+                .environment(backend)
+                .environment(catalog)
                 .tint(.brand)
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 /// Aba Início: categorias e destaques da loja.
 struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(CatalogStore.self) private var catalog
 
     /// 4 colunas normalmente; 2 nos tamanhos de acessibilidade do Dynamic Type.
     private var columns: [GridItem] {
@@ -15,12 +16,19 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
                     deliveryBanner
+                    if let error = catalog.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, Spacing.md)
+                    }
                     categoriesSection
                     featuredSection
                 }
                 .padding(.vertical)
             }
             .navigationTitle("Zé Reboco")
+            .overlay { if catalog.isLoading && catalog.products.isEmpty { ProgressView() } }
             .navigationDestination(for: Category.self) { CategoryView(category: $0) }
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
         }
@@ -33,9 +41,9 @@ struct HomeView: View {
                 .foregroundStyle(.white)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text("Entrega em \(SampleData.deliveryETA)")
+                Text("Entrega em \(catalog.pricing.eta)")
                     .font(.headline)
-                Text("Frete grátis acima de \(Money.format(cents: SampleData.freeDeliveryFromCents))")
+                Text(bannerSubtitle)
                     .font(.subheadline)
             }
             .foregroundStyle(.white)
@@ -47,13 +55,20 @@ struct HomeView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var bannerSubtitle: String {
+        if let freeFrom = catalog.pricing.freeFromCents {
+            return "Frete grátis acima de \(Money.format(cents: freeFrom))"
+        }
+        return "\(catalog.storeName) · entrega \(Money.format(cents: catalog.pricing.feeCents))"
+    }
+
     private var categoriesSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Categorias")
                 .font(.title3.bold())
                 .padding(.horizontal, Spacing.md)
             LazyVGrid(columns: columns, spacing: Spacing.md) {
-                ForEach(SampleData.categories) { category in
+                ForEach(catalog.categories) { category in
                     NavigationLink(value: category) {
                         VStack(spacing: Spacing.sm) {
                             ProductThumbnail(symbol: category.symbol, size: 60)
@@ -78,7 +93,7 @@ struct HomeView: View {
                 .padding(.horizontal, Spacing.md)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Spacing.md) {
-                    ForEach(SampleData.featured) { product in
+                    ForEach(catalog.featured) { product in
                         NavigationLink(value: product) {
                             ProductCard(product: product)
                         }
@@ -92,5 +107,5 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView().environment(CartStore(persists: false)).tint(.brand)
+    HomeView().environment(CartStore(persists: false)).environment(CatalogStore()).tint(.brand)
 }

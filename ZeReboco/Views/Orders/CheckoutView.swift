@@ -5,6 +5,8 @@ struct CheckoutView: View {
     @Environment(CartStore.self) private var cart
     @Environment(OrderStore.self) private var orders
     @Environment(AccountStore.self) private var account
+    @Environment(BackendStore.self) private var backend
+    @Environment(CatalogStore.self) private var catalog
     @Environment(\.dismiss) private var dismiss
 
     /// Chamado com o pedido criado, para o carrinho levar ao acompanhamento.
@@ -12,6 +14,8 @@ struct CheckoutView: View {
 
     @State private var notes = ""
     @State private var isAddingAddress = false
+    @State private var isPlacing = false
+    @State private var errorMessage: String?
     @State private var payment: PaymentMethod = .pix
     @State private var needsChange = false
     @State private var changeFor = ""
@@ -30,7 +34,8 @@ struct CheckoutView: View {
         return cents < cart.totalCents ? "O troco precisa ser maior que o total." : nil
     }
     private var canPlace: Bool {
-        !cart.isEmpty && account.selectedAddress != nil && changeError == nil
+        !cart.isEmpty && account.selectedAddress != nil && changeError == nil && !isPlacing
+            && cart.missingForMinimumCents == 0 && !(backend.isOnline && !backend.isLoggedIn)
             && !(payment == .cash && needsChange && changeForCents == nil)
     }
 
@@ -56,7 +61,15 @@ struct CheckoutView: View {
                 } header: {
                     Text("Endereço de entrega")
                 } footer: {
-                    Label("Entrega em \(SampleData.deliveryETA)", systemImage: "clock")
+                    if backend.isOnline && !backend.isLoggedIn {
+                        Label("Entre com seu e-mail na aba Conta para fazer pedidos.", systemImage: "person.crop.circle.badge.exclamationmark")
+                            .foregroundStyle(.red)
+                    } else if cart.missingForMinimumCents > 0 {
+                        Label("Faltam \(Money.format(cents: cart.missingForMinimumCents)) para o pedido mínimo da loja.", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.red)
+                    } else {
+                        Label("\(catalog.storeName) · entrega em \(catalog.pricing.eta)", systemImage: "clock")
+                    }
                 }
 
                 Section {
@@ -110,8 +123,14 @@ struct CheckoutView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button(action: placeOrder) {
-                    Text("Fazer pedido · \(Money.format(cents: cart.totalCents))")
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        if isPlacing {
+                            ProgressView()
+                        } else {
+                            Text("Fazer pedido · \(Money.format(cents: cart.totalCents))")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .brandProminentButton()
                 .disabled(!canPlace)
@@ -119,11 +138,21 @@ struct CheckoutView: View {
                 .bottomBarBackground()
             }
             .sheet(isPresented: $isAddingAddress) { AddressFormView() }
+            .alert("Não deu para fazer o pedido", isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(errorMessage ?? "")
+            }
         }
     }
 
     private func placeOrder() {
         guard let address = account.selectedAddress else { return }
+        if backend.isOnline {
+            placeRemoteOrder(address: address)
+            return
+        }
         let order = orders.place(
             items: cart.items,
             address: address.formatted,
@@ -136,6 +165,36 @@ struct CheckoutView: View {
         dismiss()
         onPlaced(order)
     }
+
+    /// Pedido de verdade na API: garante o endereço no servidor e cria o pedido.
+    private func placeRemoteOrder(address: Address) {
+        isPlacing = true
+        Task {
+            defer { isPlacing = false }
+            do {
+                guard let storeID = catalog.storeID, let client = backend.client else {
+                    throw APIError.noStore
+                }
+                let remoteAddress = try await backend.ensureRemote(address)
+                if remoteAddress != address { account.save(remoteAddress) }
+                let order = try await orders.placeRemote(
+                    items: cart.items,
+                    address: remoteAddress,
+                    notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                    payment: payment,
+                    changeForCents: changeForCents,
+                    storeID: storeID,
+                    storeName: catalog.storeName,
+                    client: client
+                )
+                cart.clear()
+                dismiss()
+                onPlaced(order)
+            } catch {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "Tente de novo em instantes."
+            }
+        }
+    }
 }
 
 #Preview {
@@ -143,6 +202,8 @@ struct CheckoutView: View {
         .environment(CartStore.preview)
         .environment(OrderStore(persists: false))
         .environment(AccountStore())
+        .environment(BackendStore())
+        .environment(CatalogStore())
         .tint(.brand)
 }
 
