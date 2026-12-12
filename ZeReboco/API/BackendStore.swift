@@ -9,6 +9,7 @@ import Observation
 final class BackendStore {
     private static let urlKey = "backend.baseURL"
     private static let emailKey = "backend.email"
+    private static let roleKey = "backend.role"
     private static let tokenAccount = "token"
 
     /// Ex.: https://ze-reboco-api.<conta>.workers.dev. Vazio = modo offline.
@@ -22,9 +23,18 @@ final class BackendStore {
         didSet { UserDefaults.standard.set(email, forKey: Self.emailKey) }
     }
 
+    /// Papel da conta no servidor: customer, merchant, courier ou admin.
+    private(set) var role: String? {
+        didSet { UserDefaults.standard.set(role, forKey: Self.roleKey) }
+    }
+
+    /// Lojista (ou admin) vê a área "Minha loja" na aba Conta.
+    var isMerchant: Bool { isLoggedIn && (role == "merchant" || role == "admin") }
+
     init() {
         baseURLString = UserDefaults.standard.string(forKey: Self.urlKey) ?? ""
         email = UserDefaults.standard.string(forKey: Self.emailKey)
+        role = UserDefaults.standard.string(forKey: Self.roleKey)
         token = Keychain.load(account: Self.tokenAccount)
     }
 
@@ -65,6 +75,19 @@ final class BackendStore {
                                                               body: EmailVerifyBody(email: email, code: code))
         self.email = email
         token = response.token
+        await refreshMe()
+    }
+
+    /// Lê o perfil do servidor (para saber o papel da conta). Sessão vencida faz logout.
+    func refreshMe() async {
+        guard let client, isLoggedIn else { return }
+        do {
+            let me: MeResponse = try await client.send("GET", "v1/me")
+            role = me.user.role
+        } catch APIError.server(status: 401, _) {
+            token = nil
+            role = nil
+        } catch {}
     }
 
     func logout() async {
@@ -72,6 +95,7 @@ final class BackendStore {
             _ = try? await client.send("POST", "v1/auth/logout", as: APIClient.Empty.self)
         }
         token = nil
+        role = nil
     }
 
     /// Envia nome e celular do perfil local para o servidor.

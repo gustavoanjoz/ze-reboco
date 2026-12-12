@@ -38,7 +38,7 @@ struct EmailVerifyBody: Encodable { let email: String; let code: String }
 struct SessionResponse: Decodable { let token: String }
 
 struct MeResponse: Decodable { let user: APIUser }
-struct APIUser: Decodable { let id: String; let name: String?; let email: String?; let phone: String? }
+struct APIUser: Decodable { let id: String; let name: String?; let email: String?; let phone: String?; let role: String? }
 struct MePatchBody: Encodable { let name: String; let phone: String }
 
 struct AddressBody: Encodable {

@@ -19,6 +19,13 @@ struct AccountView: View {
                     Section("Login") {
                         if backend.isLoggedIn {
                             LabeledContent("Conectado como", value: backend.email ?? "")
+                            if backend.isMerchant {
+                                NavigationLink {
+                                    MerchantOrdersView()
+                                } label: {
+                                    Label("Minha loja", systemImage: "storefront.fill")
+                                }
+                            }
                             Button("Sair", role: .destructive) {
                                 Task { await backend.logout() }
                             }
@@ -46,7 +53,7 @@ struct AccountView: View {
                 } header: {
                     Text("Seus dados")
                 } footer: {
-                    Text("Ficam só neste iPhone por enquanto. O login por e-mail chega com o backend.")
+                    Text(backend.isLoggedIn ? "Também ficam salvos na sua conta no servidor." : "Ficam só neste iPhone até você entrar com o e-mail.")
                 }
 
                 Section("Endereços") {

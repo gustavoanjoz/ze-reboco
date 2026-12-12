@@ -40,6 +40,7 @@ struct RootView: View {
         .task(id: catalogKey) { await reloadCatalog() }
         .task(id: backend.token) {
             if let client = backend.client, backend.isLoggedIn {
+                await backend.refreshMe()
                 await orders.resumeRemote(client: client)
             }
         }
