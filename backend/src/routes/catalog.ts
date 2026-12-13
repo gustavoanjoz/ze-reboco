@@ -24,41 +24,72 @@ interface StoreRow {
   prep_minutes: number;
   free_delivery_over_cents: number | null;
   logo_key: string | null;
+  brand_color: string | null;
+  district: string;
+  city: string;
   is_open: number;
 }
 
-/** Lojas que entregam no ponto (lat, lng). Filtro grosso por caixa no SQL, fino no Worker. */
+const STORES_PAGE = 20;
+
+/**
+ * Lojas ordenadas pela distância até (lat, lng), com `delivers_here`, prazo e taxa.
+ * - padrão: só as que entregam no ponto (compatível com o app antigo).
+ * - `scope=all`: todas as lojas, paginadas (`limit` padrão 20, máx. 50; `offset`, `next_offset`), para "Lojas perto de você".
+ * A ordem vem do SQL por uma distância aproximada (plana, boa para uma cidade); a exata é calculada no Worker.
+ */
 catalogRoutes.get('/stores', async (c) => {
   const lat = Number(c.req.query('lat'));
   const lng = Number(c.req.query('lng'));
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new HTTPException(400, { message: 'lat_lng_required' });
+  const all = c.req.query('scope') === 'all';
+  const offset = Math.max(0, Number(c.req.query('offset') ?? 0) || 0);
+  const page = Math.min(50, Math.max(1, Number(c.req.query('limit') ?? STORES_PAGE) || STORES_PAGE));
+  const kx = Math.cos((lat * Math.PI) / 180);
 
-  const maxKm = 15; // maior raio aceito por loja
-  const dLat = maxKm / 111;
-  const dLng = maxKm / (111 * Math.cos((lat * Math.PI) / 180));
-  const { results } = await c.env.DB.prepare(
-    `SELECT id, name, lat, lng, delivery_radius_km, min_order_cents, delivery_fee_cents, prep_minutes, free_delivery_over_cents, logo_key, is_open
-     FROM stores WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?`,
-  )
-    .bind(lat - dLat, lat + dLat, lng - dLng, lng + dLng)
-    .all<StoreRow>();
+  const columns = `id, name, district, city, lat, lng, delivery_radius_km, min_order_cents, delivery_fee_cents, prep_minutes,
+                   free_delivery_over_cents, logo_key, brand_color, is_open`;
+  const order = '((lat - ?1) * (lat - ?1) + (lng - ?2) * (lng - ?2) * ?3 * ?3)';
+  let rows: StoreRow[];
+  if (all) {
+    ({ results: rows } = await c.env.DB.prepare(`SELECT ${columns} FROM stores ORDER BY ${order}, id LIMIT ?4 OFFSET ?5`)
+      .bind(lat, lng, kx, page + 1, offset)
+      .all<StoreRow>());
+  } else {
+    const maxKm = 15; // maior raio aceito por loja
+    const dLat = maxKm / 111;
+    const dLng = maxKm / (111 * kx);
+    ({ results: rows } = await c.env.DB.prepare(
+      `SELECT ${columns} FROM stores WHERE lat BETWEEN ?4 AND ?5 AND lng BETWEEN ?6 AND ?7 ORDER BY ${order}`,
+    )
+      .bind(lat, lng, kx, lat - dLat, lat + dLat, lng - dLng, lng + dLng)
+      .all<StoreRow>());
+  }
 
-  const stores = results
+  const stores = rows
+    .slice(0, all ? page : undefined)
     .map((s) => {
       const km = distanceKm(lat, lng, s.lat, s.lng);
-      // eta_minutes = prazo de moto até este ponto (separação + trajeto).
-      return { ...s, is_open: s.is_open === 1, distance_km: Number(km.toFixed(2)), eta_minutes: etaMinutes(s.prep_minutes, km, 'moto') };
+      return {
+        ...s,
+        is_open: s.is_open === 1,
+        distance_km: Number(km.toFixed(2)),
+        delivers_here: km <= s.delivery_radius_km,
+        // Prazo de moto até este ponto (separação + trajeto); só faz sentido quando delivers_here.
+        eta_minutes: etaMinutes(s.prep_minutes, km, 'moto'),
+      };
     })
-    .filter((s) => s.distance_km <= s.delivery_radius_km)
-    .sort((a, b) => Number(b.is_open) - Number(a.is_open) || a.distance_km - b.distance_km);
-  return c.json({ stores });
+    .filter((s) => all || s.delivers_here);
+  if (!all) stores.sort((a, b) => Number(b.is_open) - Number(a.is_open) || a.distance_km - b.distance_km);
+  const nextOffset = all && rows.length > page ? offset + page : null;
+  return c.json({ stores, next_offset: nextOffset });
 });
 
 catalogRoutes.get('/stores/:id', async (c) => {
   const store = await c.env.DB.prepare(
     `SELECT id, name, phone, street, number, district, city, state, lat, lng, delivery_radius_km,
             min_order_cents, delivery_fee_cents, car_delivery_fee_cents, free_delivery_over_cents, prep_minutes,
-            moto_max_weight_g, moto_max_length_cm, eta_minutes, logo_key, is_open
+            moto_max_weight_g, moto_max_length_cm, eta_minutes, logo_key, brand_color, is_open
      FROM stores WHERE id = ?`,
   )
     .bind(c.req.param('id'))

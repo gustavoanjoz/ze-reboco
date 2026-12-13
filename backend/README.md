@@ -11,7 +11,7 @@ cd backend
 npm install
 echo "ENVIRONMENT=development" > .dev.vars   # faz /auth/email/start devolver o código
 npm run db:migrate:local
-npm run db:seed:local                      # seeds/0001, 0002 e 0003
+npm run db:seed:local                      # seeds/0001 a 0004
 npm run dev                                  # http://localhost:8787
 ```
 
@@ -29,7 +29,8 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil |
 | `GET/POST /v1/me/addresses` · `DELETE /v1/me/addresses/:id` | sim | Endereços (com `lat`, `lng`) |
 | `GET /v1/categories` | não | Categorias (`icon` = SF Symbol) |
-| `GET /v1/stores?lat=&lng=` | não | Lojas que entregam no ponto, com `distance_km` e `eta_minutes` (moto, calculado) |
+| `GET /v1/stores?lat=&lng=` | não | Lojas que entregam no ponto, com `distance_km`, `delivers_here` e `eta_minutes` (moto, calculado) |
+| `GET /v1/stores?lat=&lng=&scope=all&offset=&limit=` | não | Todas as lojas por distância, 20 por página (máx. 50), `next_offset`; cada uma com `delivers_here`, `eta_minutes`, `delivery_fee_cents`, `logo_key`, `brand_color`, `district` |
 | `GET /v1/stores/:id` | não | Detalhe da loja |
 | `GET /v1/stores/:id/products?category=&q=&offset=` | não | Produtos, 30 por página, `next_offset`. `q` usa busca FTS5 sem acento, por prefixo e com sinônimos do balcão (teflon = veda, cabo = fio...) |
 | `POST /v1/orders/quote` `{store_id, address_id, items}` | sim | Cotação do checkout: taxa, `vehicle` (moto/carro), frete grátis, `missing_for_free_delivery_cents`, `eta_minutes`, `promised_at` e `problems` |
@@ -40,7 +41,7 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | `POST /v1/orders/:id/issues` `{kind, product_id?, description?}` | sim | Reportar problema (`missing_item`, `wrong_item`, `damaged`, `late`, `other`) |
 | `PUT /v1/orders/:id/issues/:issueId/photo` | sim | Foto do problema no R2 (503 `images_disabled` enquanto o R2 estiver desligado) |
 | `GET /v1/orders/:id/live` (WebSocket) | sim | Recebe `{order_id, status, at}` a cada mudança |
-| `PATCH /v1/merchant/store` | lojista | Abre/fecha loja, taxas, `prep_minutes`, `car_delivery_fee_cents`, `free_delivery_over_cents`, limites da moto |
+| `PATCH /v1/merchant/store` | lojista | Abre/fecha loja, taxas, `brand_color`, `prep_minutes`, `car_delivery_fee_cents`, `free_delivery_over_cents`, limites da moto |
 | `GET /v1/merchant/orders?status=` | lojista | Pedidos da loja |
 | `POST /v1/merchant/orders/:id/status` `{status}` | lojista | Avança o status |
 | `GET/POST /v1/merchant/products` · `PATCH/DELETE /v1/merchant/products/:id` | lojista | Catálogo, com `sku`, `ean`, `weight_g`, medidas em cm e `attributes` (JSON) |
@@ -69,6 +70,7 @@ npx wrangler d1 migrations apply ze-reboco --remote
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0001_exemplo.sql   # loja de exemplo no centro de SP
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0002_exemplo.sql
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0003_jardim.sql
+npx wrangler d1 execute ze-reboco --remote --file=./seeds/0004_lojas_teste.sql   # 15 lojas de teste
 npm run deploy                            # https://ze-reboco-api.<conta>.workers.dev
 ```
 

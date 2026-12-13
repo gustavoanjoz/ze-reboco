@@ -8,7 +8,7 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "db:migrate:local": "wrangler d1 migrations apply ze-reboco --local",
-    "db:seed:local": "wrangler d1 execute ze-reboco --local --file=./seeds/0001_exemplo.sql && wrangler d1 execute ze-reboco --local --file=./seeds/0002_exemplo.sql && wrangler d1 execute ze-reboco --local --file=./seeds/0003_jardim.sql"
+    "db:seed:local": "wrangler d1 execute ze-reboco --local --file=./seeds/0001_exemplo.sql && wrangler d1 execute ze-reboco --local --file=./seeds/0002_exemplo.sql && wrangler d1 execute ze-reboco --local --file=./seeds/0003_jardim.sql && wrangler d1 execute ze-reboco --local --file=./seeds/0004_lojas_teste.sql"
   },
   "dependencies": {
     "hono": "^4.13.26"

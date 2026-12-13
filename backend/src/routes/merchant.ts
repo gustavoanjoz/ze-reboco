@@ -24,20 +24,21 @@ merchantRoutes.patch('/store', async (c) => {
   const b = await c.req.json<{
     is_open?: boolean; min_order_cents?: number; delivery_fee_cents?: number; prep_minutes?: number;
     car_delivery_fee_cents?: number | null; free_delivery_over_cents?: number | null;
-    moto_max_weight_g?: number; moto_max_length_cm?: number;
+    moto_max_weight_g?: number; moto_max_length_cm?: number; brand_color?: string;
   }>();
+  if (b.brand_color !== undefined && !/^#[0-9A-Fa-f]{6}$/.test(b.brand_color)) throw new HTTPException(400, { message: 'invalid_brand_color' });
   // Campos que aceitam null (desligar carro / frete grátis) só mudam quando vêm no corpo.
   const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k);
   await c.env.DB.prepare(
     `UPDATE stores SET is_open = COALESCE(?, is_open), min_order_cents = COALESCE(?, min_order_cents),
        delivery_fee_cents = COALESCE(?, delivery_fee_cents), prep_minutes = COALESCE(?, prep_minutes),
-       moto_max_weight_g = COALESCE(?, moto_max_weight_g), moto_max_length_cm = COALESCE(?, moto_max_length_cm),
+       moto_max_weight_g = COALESCE(?, moto_max_weight_g), moto_max_length_cm = COALESCE(?, moto_max_length_cm), brand_color = COALESCE(?, brand_color),
        car_delivery_fee_cents = CASE WHEN ? THEN ? ELSE car_delivery_fee_cents END,
        free_delivery_over_cents = CASE WHEN ? THEN ? ELSE free_delivery_over_cents END
      WHERE id = ?`,
   )
     .bind(b.is_open === undefined ? null : Number(b.is_open), b.min_order_cents ?? null, b.delivery_fee_cents ?? null,
-      b.prep_minutes ?? null, b.moto_max_weight_g ?? null, b.moto_max_length_cm ?? null,
+      b.prep_minutes ?? null, b.moto_max_weight_g ?? null, b.moto_max_length_cm ?? null, b.brand_color ?? null,
       Number(has('car_delivery_fee_cents')), b.car_delivery_fee_cents ?? null,
       Number(has('free_delivery_over_cents')), b.free_delivery_over_cents ?? null, storeId)
     .run();
