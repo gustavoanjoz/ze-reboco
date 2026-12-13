@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 
 /// Novo endereço / editar endereço em mapa de tela cheia, com um painel embaixo.
 ///
@@ -70,6 +71,11 @@ struct AddressFormView: View {
                 }
                 .interactiveDismissDisabled(isFirstUse && address.isValid)
                 .task {
+                    // Endereço novo: já pede a permissão de localização ao abrir a tela e, se a pessoa
+                    // deixar, preenche o endereço sozinho. O botão "Usar minha localização" continua.
+                    if isNew, step == .start, CLLocationManager().authorizationStatus != .denied {
+                        useCurrentLocation(automatic: true)
+                    }
                     // Endereço antigo sem coordenada: acha o ponto pelo texto.
                     if !isNew, address.lat == nil, let point = await LocationService.coordinate(for: address) {
                         moveCamera(to: point)
@@ -316,20 +322,26 @@ struct AddressFormView: View {
         }
     }
 
-    private func useCurrentLocation() {
+    /// `automatic`: tentativa ao abrir a tela. Se a pessoa negar ou a localização falhar, fica quieto
+    /// (sem mensagem de erro) e ela segue pelo CEP.
+    private func useCurrentLocation(automatic: Bool = false) {
         locationError = nil
         isLocating = true
         Task {
             defer { isLocating = false }
             do {
-                address = try await LocationService.currentAddress(base: address)
+                let found = try await LocationService.currentAddress(base: address)
+                // Na tentativa automática, não atropela o que a pessoa já começou a fazer.
+                if automatic, step != .start { return }
+                address = found
                 cepError = nil
                 if let lat = address.lat, let lng = address.lng {
                     moveCamera(to: CLLocationCoordinate2D(latitude: lat, longitude: lng))
                 }
                 withAnimation(.snappy) { step = .details }
-                focused = .number
+                if !automatic { focused = .number }
             } catch {
+                guard !automatic else { return }
                 locationError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }

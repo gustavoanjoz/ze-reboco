@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Aba Busca no estilo do Spotify: antes de tocar no campo, a tela já mostra buscas populares,
@@ -6,6 +7,15 @@ import SwiftUI
 struct SearchView: View {
     @Environment(CatalogStore.self) private var catalog
     @State private var query = ""
+    @State private var isChoosingPhoto = false
+    @State private var isShowingCamera = false
+    @State private var isShowingLibrary = false
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var photoQuery: PhotoQuery?
+    /// Foto da câmera: só abre o resultado depois que a câmera fechou (duas telas ao mesmo tempo falham).
+    @State private var cameraPhoto: PhotoQuery?
+
+    private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
         NavigationStack {
@@ -18,6 +28,49 @@ struct SearchView: View {
                 .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
                 .navigationDestination(for: Category.self) { CategoryView(category: $0) }
                 .navigationDestination(for: StoreInfo.self) { StoreView(store: $0) }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            if hasCamera { isChoosingPhoto = true } else { isShowingLibrary = true }
+                        } label: {
+                            Label("Buscar por foto", ph: "camera.fill")
+                        }
+                    }
+                }
+                .confirmationDialog("Buscar por foto", isPresented: $isChoosingPhoto, titleVisibility: .visible) {
+                    Button("Tirar foto") { isShowingCamera = true }
+                    Button("Escolher da galeria") { isShowingLibrary = true }
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    Text("Fotografe a peça ou a embalagem. O reconhecimento acontece no seu iPhone.")
+                }
+                .fullScreenCover(isPresented: $isShowingCamera, onDismiss: {
+                    photoQuery = cameraPhoto
+                    cameraPhoto = nil
+                }) {
+                    CameraPicker(selfie: false) { cameraPhoto = PhotoQuery(image: $0) }
+                        .ignoresSafeArea()
+                }
+                .photosPicker(isPresented: $isShowingLibrary, selection: $pickedItem, matching: .images)
+                .onChange(of: pickedItem) { _, item in
+                    guard let item else { return }
+                    Task {
+                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                            photoQuery = PhotoQuery(image: image)
+                        }
+                        pickedItem = nil
+                    }
+                }
+                .sheet(item: $photoQuery) { photo in
+                    PhotoSearchView(query: photo) { term in
+                        query = term
+                    } onRetake: {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(600))
+                            if hasCamera { isShowingCamera = true } else { isShowingLibrary = true }
+                        }
+                    }
+                }
         }
     }
 }

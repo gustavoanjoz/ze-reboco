@@ -191,7 +191,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "O Zé Reboco usa a câmera só quando você tira a foto do seu perfil.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "O Zé Reboco usa a câmera só quando você tira a foto do seu perfil ou fotografa um produto para buscar. A foto da busca fica no seu iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "O Zé Reboco usa sua localização só para preencher o endereço de entrega.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -221,7 +221,7 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "O Zé Reboco usa a câmera só quando você tira a foto do seu perfil.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "O Zé Reboco usa a câmera só quando você tira a foto do seu perfil ou fotografa um produto para buscar. A foto da busca fica no seu iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "O Zé Reboco usa sua localização só para preencher o endereço de entrega.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (

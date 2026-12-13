@@ -82,14 +82,16 @@ struct UserAvatar: View {
 
 /// Câmera do iPhone (UIImagePickerController), para "Tirar foto".
 struct CameraPicker: UIViewControllerRepresentable {
+    /// Câmera da frente e recorte quadrado (foto de perfil). A busca por foto usa a traseira, sem recorte.
+    var selfie = true
     let onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
-        picker.cameraDevice = .front
-        picker.allowsEditing = true
+        picker.cameraDevice = selfie ? .front : .rear
+        picker.allowsEditing = selfie
         picker.delegate = context.coordinator
         return picker
     }
