@@ -35,6 +35,12 @@ Onde a skill fala de web (hover, cursor, breakpoints, Google Fonts), valem as di
 ## Espaçamento
 Ritmo de 4/8 pt: `Spacing.xs 4`, `sm 8`, `md 16`, `lg 24`, `xl 32`. Raio de cartão `Radius.card 16`.
 
+## Regras de formulário (Gustavo, 13/12/2026)
+Valem para toda tela nova:
+1. **Formatação em todos os campos** com formato conhecido, enquanto a pessoa digita: celular `(11) 98765-4321`, CEP `01001-000`, UF em maiúsculas, dinheiro `R$ 200,00` (digitado da direita para a esquerda), CPF e datas quando existirem. Use `.mask(_:_:)` (Views/Masks.swift); campo "e-mail ou celular" usa `.emailOrPhone`.
+2. **Conteúdo encostado embaixo**: telas de entrada, cadastro e formulários próprios usam `BottomAnchoredScroll`, com título, campos e botão perto do polegar. Telas em `Form` do sistema (endereço, conta) seguem o padrão do iOS.
+3. **Código de verificação em 6 caixinhas** (`OTPField`), com `textContentType(.oneTimeCode)`: o iOS sugere o código do SMS ou do e-mail em cima do teclado e, ao completar os 6 dígitos, a tela avança sozinha.
+
 ## Checklist antes de cada lote
 - [ ] Texto comum ≥ 4,5:1 em claro e escuro; ícones com significado ≥ 3:1
 - [ ] Alvos de toque ≥ 44×44 pt e feedback ao tocar (estilos nativos de botão)

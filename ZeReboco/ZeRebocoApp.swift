@@ -8,6 +8,7 @@ struct ZeRebocoApp: App {
     @State private var account = AccountStore()
     @State private var backend = BackendStore()
     @State private var catalog = CatalogStore()
+    @State private var auth = AuthStore()
 
     init() {
         AppFonts.register()
@@ -22,6 +23,7 @@ struct ZeRebocoApp: App {
                 .environment(account)
                 .environment(backend)
                 .environment(catalog)
+                .environment(auth)
                 .font(.inter())
                 .tint(.brand)
         }

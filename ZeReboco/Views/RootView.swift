@@ -11,6 +11,10 @@ struct RootView: View {
     /// O endereço é pedido uma vez, no primeiro uso. Depois só pela barra "Entregar em".
     @AppStorage("onboarding.askedAddress") private var askedAddress = false
     @State private var isAskingAddress = false
+    /// Tela de entrada no primeiro uso (dá para pular com "Agora não").
+    @AppStorage("onboarding.askedLogin") private var askedLogin = false
+    @State private var isShowingWelcome = false
+    @Environment(AuthStore.self) private var auth
 
     /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
     private var catalogKey: String {
@@ -40,11 +44,21 @@ struct RootView: View {
             }
         }
         .minimizeTabBarOnScroll()
+        .fullScreenCover(isPresented: $isShowingWelcome, onDismiss: {
+            askedLogin = true
+            askAddressIfNeeded()
+        }) {
+            WelcomeView()
+        }
         .sheet(isPresented: $isAskingAddress, onDismiss: { askedAddress = true }) {
             AddressFormView(isFirstUse: true)
         }
         .onAppear {
-            if !askedAddress && account.addresses.isEmpty { isAskingAddress = true }
+            if !askedLogin && !auth.isSignedIn {
+                isShowingWelcome = true
+            } else {
+                askAddressIfNeeded()
+            }
         }
         .task(id: catalogKey) { await reloadCatalog() }
         .task(id: backend.token) {
@@ -53,6 +67,10 @@ struct RootView: View {
                 await orders.resumeRemote(client: client)
             }
         }
+    }
+
+    private func askAddressIfNeeded() {
+        if !askedAddress && account.addresses.isEmpty { isAskingAddress = true }
     }
 
     private func reloadCatalog() async {
@@ -79,5 +97,6 @@ struct RootView: View {
         .environment(AccountStore())
         .environment(BackendStore())
         .environment(CatalogStore())
+        .environment(AuthStore())
         .tint(.brand)
 }

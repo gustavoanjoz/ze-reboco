@@ -40,16 +40,20 @@ struct LoginView: View {
 
                 if codeSent {
                     Section {
-                        TextField("Código de 6 números", text: $code)
-                            .keyboardType(.numberPad)
-                            .textContentType(.oneTimeCode)
-                            .focused($focused, equals: .code)
+                        OTPField(code: $code) { _ in verify() }
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
                     } header: {
                         Text("Código")
                     } footer: {
                         if let devCode {
                             // Servidor em modo de desenvolvimento: ainda não envia e-mail de verdade.
-                            Text("Servidor de teste: o código é \(devCode).")
+                            HStack {
+                                Text("Servidor de teste: código \(devCode).")
+                                Spacer()
+                                Button("Usar código") { code = devCode }
+                                    .font(.inter(.footnote, .semibold))
+                            }
                         }
                     }
                 }
@@ -90,12 +94,12 @@ struct LoginView: View {
         run {
             devCode = try await backend.startLogin(email: email.trimmingCharacters(in: .whitespaces).lowercased())
             codeSent = true
-            if let devCode { code = devCode }
-            focused = .code
+            focused = nil
         }
     }
 
     private func verify() {
+        guard !isWorking else { return }
         run {
             let cleanEmail = email.trimmingCharacters(in: .whitespaces).lowercased()
             try await backend.verify(email: cleanEmail, code: code.filter(\.isNumber))

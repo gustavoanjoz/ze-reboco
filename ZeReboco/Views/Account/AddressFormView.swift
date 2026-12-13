@@ -70,6 +70,7 @@ struct AddressFormView: View {
                             .keyboardType(.numberPad)
                             .textContentType(.postalCode)
                             .focused($focused, equals: .cep)
+                            .mask(.cep, $address.cep)
                             .onChange(of: address.cep) { old, new in
                                 if focused == .cep, CEPService.digits(new).count == 8, old != new { lookUpCEP() }
                             }
@@ -106,9 +107,7 @@ struct AddressFormView: View {
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .frame(width: 44)
-                            .onChange(of: address.state) { _, new in
-                                if new.count > 2 { address.state = String(new.prefix(2)).uppercased() }
-                            }
+                            .mask(.uf, $address.state)
                     }
                     TextField("Ponto de referência (opcional)", text: $address.reference, axis: .vertical)
                         .focused($focused, equals: .reference)
@@ -124,6 +123,7 @@ struct AddressFormView: View {
                             .keyboardType(.phonePad)
                             .textContentType(.telephoneNumber)
                             .focused($focused, equals: .recipientPhone)
+                            .mask(.phone, $address.recipientPhone)
                     }
                 } header: {
                     Text("Quem recebe")

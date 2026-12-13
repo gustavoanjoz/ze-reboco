@@ -28,13 +28,11 @@ struct CheckoutView: View {
     private enum Field { case notes, change }
     private var changeForCents: Int? {
         guard payment == .cash, needsChange else { return nil }
-        let digits = changeFor.replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(digits) else { return nil }
-        return Int((value * 100).rounded())
+        return Mask.cents(fromMoney: changeFor)
     }
     private var changeError: String? {
         guard payment == .cash, needsChange, !changeFor.isEmpty else { return nil }
-        guard let cents = changeForCents else { return "Digite um valor, por exemplo 200." }
+        guard let cents = changeForCents else { return "Digite o valor da nota, por exemplo R$ 200,00." }
         return cents < totalCents ? "O troco precisa ser maior que o total." : nil
     }
     private var canPlace: Bool {
@@ -141,8 +139,9 @@ struct CheckoutView: View {
                     if payment == .cash {
                         Toggle("Precisa de troco?", isOn: $needsChange)
                         if needsChange {
-                            TextField("Troco para quanto? (R$)", text: $changeFor)
-                                .keyboardType(.decimalPad)
+                            TextField("Troco para quanto?", text: $changeFor, prompt: Text("R$ 0,00"))
+                                .keyboardType(.numberPad)
+                                .mask(.money, $changeFor)
                                 .focused($focusedField, equals: .change)
                         }
                     }

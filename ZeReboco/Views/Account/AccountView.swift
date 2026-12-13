@@ -8,6 +8,8 @@ struct AccountView: View {
     @State private var editingAddress: Address?
     @State private var isAddingAddress = false
     @State private var isLoggingIn = false
+    @State private var isShowingWelcome = false
+    @Environment(AuthStore.self) private var auth
     @State private var serverDraft = ""
     @State private var serverStatus: String?
 
@@ -15,26 +17,28 @@ struct AccountView: View {
         @Bindable var account = account
         NavigationStack {
             Form {
-                if backend.isOnline {
-                    Section("Login") {
-                        if backend.isLoggedIn {
-                            LabeledContent("Conectado como", value: backend.email ?? "")
-                            if backend.isMerchant {
-                                NavigationLink {
-                                    MerchantOrdersView()
-                                } label: {
-                                    Label("Minha loja", ph: "storefront.fill")
-                                }
-                            }
-                            Button("Sair", role: .destructive) {
-                                Task { await backend.logout() }
-                            }
-                        } else {
-                            Button {
-                                isLoggingIn = true
-                            } label: {
-                                Label("Entrar com e-mail", ph: "envelope")
-                            }
+                Section("Sua conta") {
+                    if let session = auth.session {
+                        LabeledContent(session.name, value: session.contact)
+                        Button("Sair", role: .destructive) {
+                            auth.logout()
+                            Task { await backend.logout() }
+                        }
+                    } else {
+                        Button {
+                            isShowingWelcome = true
+                        } label: {
+                            Label("Entrar ou criar conta", ph: "person.crop.circle.fill")
+                        }
+                    }
+                }
+
+                if backend.isMerchant {
+                    Section {
+                        NavigationLink {
+                            MerchantOrdersView()
+                        } label: {
+                            Label("Minha loja", ph: "storefront.fill")
                         }
                     }
                 }
@@ -44,6 +48,7 @@ struct AccountView: View {
                         .textContentType(.name)
                     TextField("Celular", text: $account.profile.phone)
                         .keyboardType(.phonePad)
+                        .mask(.phone, $account.profile.phone)
                         .textContentType(.telephoneNumber)
                     TextField("E-mail", text: $account.profile.email)
                         .keyboardType(.emailAddress)
@@ -53,7 +58,7 @@ struct AccountView: View {
                 } header: {
                     Text("Seus dados")
                 } footer: {
-                    Text(backend.isLoggedIn ? "Também ficam salvos na sua conta no servidor." : "Ficam só neste iPhone até você entrar com o e-mail.")
+                    Text(backend.isLoggedIn ? "Também ficam salvos na sua conta no servidor." : "Ficam guardados neste iPhone.")
                 }
 
                 Section("Endereços") {
@@ -83,6 +88,15 @@ struct AccountView: View {
                     Button("Conectar") { applyServer() }
                         .disabled(serverDraft.trimmingCharacters(in: .whitespaces) == backend.baseURLString)
                     if backend.isOnline {
+                        if backend.isLoggedIn {
+                            LabeledContent("Sessão na API", value: backend.email ?? "")
+                        } else {
+                            Button {
+                                isLoggingIn = true
+                            } label: {
+                                Label("Entrar na API com código (lojista)", ph: "envelope")
+                            }
+                        }
                         Button("Voltar para o catálogo de teste", role: .destructive) {
                             serverDraft = ""
                             applyServer()
@@ -108,6 +122,7 @@ struct AccountView: View {
             .sheet(isPresented: $isAddingAddress) { AddressFormView() }
             .sheet(item: $editingAddress) { AddressFormView(address: $0) }
             .sheet(isPresented: $isLoggingIn) { LoginView() }
+            .fullScreenCover(isPresented: $isShowingWelcome) { WelcomeView() }
             .onAppear { serverDraft = backend.baseURLString }
         }
     }
@@ -144,4 +159,5 @@ extension Bundle {
         .environment(AccountStore())
         .environment(BackendStore())
         .environment(CatalogStore())
+        .environment(AuthStore())
 }
