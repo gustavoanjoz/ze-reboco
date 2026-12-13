@@ -84,11 +84,44 @@ final class BackendStore {
         do {
             let me: MeResponse = try await client.send("GET", "v1/me")
             role = me.user.role
+            if let serverEmail = me.user.email, !serverEmail.isEmpty { email = serverEmail }
+            serverUser = me.user
             hasRemoteAvatar = me.user.hasAvatar ?? false
         } catch APIError.server(status: 401, _) {
             token = nil
             role = nil
         } catch {}
+    }
+
+    /// Último perfil lido de GET /v1/me (nome, e-mail, celular).
+    private(set) var serverUser: APIUser?
+
+    // MARK: Login "Continuar com" (e-mail ou celular e senha)
+
+    /// O servidor diz se já existe conta com senha para esse e-mail ou celular (só números).
+    /// Conta antiga, criada só com o código do e-mail, conta como "sem senha": segue pelo cadastro,
+    /// que confirma o e-mail e grava a senha.
+    func lookup(identifier: String) async throws -> Bool {
+        guard let client else { throw APIError.network }
+        let response: LookupResponse = try await client.send("POST", "v1/auth/lookup", body: LookupBody(identifier: identifier))
+        return response.exists && (response.hasPassword ?? true)
+    }
+
+    func passwordLogin(identifier: String, password: String) async throws {
+        guard let client else { throw APIError.network }
+        let response: SessionResponse = try await client.send(
+            "POST", "v1/auth/password/login", body: PasswordLoginBody(identifier: identifier, password: password))
+        token = response.token
+        await refreshMe()
+    }
+
+    /// Define a senha (e nome/celular) da conta com sessão aberta: fim do cadastro.
+    func setPassword(_ password: String, name: String, phone: String?) async throws {
+        guard let client, isLoggedIn else { throw APIError.notLoggedIn }
+        _ = try await client.send("POST", "v1/auth/password/set",
+                                  body: PasswordSetBody(password: password, name: name, phone: phone),
+                                  as: APIClient.Empty.self)
+        await refreshMe()
     }
 
     /// A conta no servidor já tem foto de perfil (GET /v1/me → has_avatar).

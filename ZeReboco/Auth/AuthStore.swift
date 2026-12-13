@@ -109,6 +109,14 @@ final class AuthStore {
         return session
     }
 
+    /// Sessão de uma conta do servidor (login por senha na API ou cadastro concluído lá).
+    @discardableResult
+    func adoptServer(name: String, email: String, phone: String) -> Session {
+        let session = Session(name: name, email: email, phone: Contact.digits(phone))
+        self.session = session
+        return session
+    }
+
     func logout() {
         session = nil
     }
@@ -146,6 +154,14 @@ enum Contact: Equatable {
     }
 
     var isEmail: Bool { if case .email = self { true } else { false } }
+
+    /// Como o servidor espera: e-mail em minúsculas ou celular só com números.
+    var serverIdentifier: String {
+        switch self {
+        case .email(let email): email
+        case .phone(let phone): phone
+        }
+    }
 
     /// Só os números, sem o +55 do Brasil.
     static func digits(_ text: String) -> String {

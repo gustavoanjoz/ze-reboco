@@ -41,6 +41,10 @@ struct APIProduct: Decodable {
 }
 
 struct EmailStartBody: Encodable { let email: String }
+struct LookupBody: Encodable { let identifier: String }
+struct LookupResponse: Decodable { let exists: Bool; let hasPassword: Bool? }
+struct PasswordLoginBody: Encodable { let identifier: String; let password: String }
+struct PasswordSetBody: Encodable { let password: String; let name: String; let phone: String? }
 struct EmailStartResponse: Decodable { let sent: Bool; let devCode: String? }
 struct EmailVerifyBody: Encodable { let email: String; let code: String }
 struct SessionResponse: Decodable { let token: String }

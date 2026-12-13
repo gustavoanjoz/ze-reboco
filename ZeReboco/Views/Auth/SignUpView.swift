@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Cadastro no conceito do iFood: só o essencial, uma pergunta por tela.
 /// 1. E-mail ou celular → 2. código de confirmação → 3. nome e sobrenome → 4. o outro contato e a senha.
+/// Com servidor: o código vai sempre para o e-mail (SMS custa dinheiro). Quem começa pelo celular
+/// informa o e-mail antes do código. No fim, a senha é guardada no servidor.
 /// O endereço vem depois, na tela "Onde vamos entregar?".
 struct SignUpView: View {
     @Environment(AuthStore.self) private var auth
@@ -9,10 +11,12 @@ struct SignUpView: View {
     @Environment(AccountStore.self) private var account
 
     let initialContact: String
+    /// Vindo do "Continuar com": o contato já foi digitado e não tem conta, então pula a 1ª etapa.
+    var skipContactStep = false
     /// Chamado quando a conta é criada, para fechar o fluxo todo.
     let onFinish: () -> Void
 
-    private enum Step { case contact, code, name, finish }
+    private enum Step { case contact, email, code, name, finish }
 
     @State private var step: Step = .contact
     @State private var contactText = ""
@@ -77,6 +81,7 @@ struct SignUpView: View {
         .onAppear {
             if contactText.isEmpty { contactText = initialContact }
             isFocused = true
+            if skipContactStep, step == .contact, contact == nil, Contact(contactText) != nil { next() }
         }
     }
 
@@ -85,6 +90,7 @@ struct SignUpView: View {
     private var title: String {
         switch step {
         case .contact: "Qual é o seu e-mail ou celular?"
+        case .email: "E o seu e-mail?"
         case .code: "Digite o código"
         case .name: "Como você se chama?"
         case .finish: "Falta pouco"
@@ -94,12 +100,21 @@ struct SignUpView: View {
     private var subtitle: String {
         switch step {
         case .contact: "É com ele que você vai entrar no app."
-        case .code: "Enviamos um código de \(codeLength) números para \(contactDescription)."
+        case .email: "Mandamos o código de confirmação para o e-mail. Ele também recebe recibos e avisos."
+        case .code: "Enviamos um código de \(codeLength) números para \(codeDestination)."
         case .name: "Seu nome aparece para a loja e para o entregador."
         case .finish: contact?.isEmail == true
             ? "Informe seu celular com DDD (para o entregador falar com você) e crie uma senha."
             : "Informe seu e-mail (para recibos e avisos) e crie uma senha."
         }
+    }
+
+    /// Para onde foi o código: o e-mail informado (celular com servidor) ou o próprio contato.
+    private var codeDestination: String {
+        if case .phone = contact, usesServerCode, let email = Contact(otherContact), email.isEmail {
+            return email.serverIdentifier
+        }
+        return contactDescription
     }
 
     private var contactDescription: String {
@@ -120,6 +135,14 @@ struct SignUpView: View {
                 .autocorrectionDisabled()
                 .focused($isFocused)
                 .mask(.emailOrPhone, $contactText)
+                .fieldStyle()
+        case .email:
+            TextField("E-mail", text: $otherContact)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($isFocused)
                 .fieldStyle()
         case .code:
             OTPField(code: $code, length: codeLength) { _ in verifyCode() }
@@ -170,6 +193,7 @@ struct SignUpView: View {
     private var canContinue: Bool {
         switch step {
         case .contact: Contact(contactText) != nil
+        case .email: Contact(otherContact)?.isEmail == true
         case .code: code.filter(\.isNumber).count == codeLength
         case .name: !firstName.trimmingCharacters(in: .whitespaces).isEmpty
             && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -194,6 +218,13 @@ struct SignUpView: View {
                 return
             }
             contact = parsed
+            if case .phone = parsed, backend.isOnline {
+                step = .email
+                isFocused = true
+            } else {
+                sendCode()
+            }
+        case .email:
             sendCode()
         case .code:
             verifyCode()
@@ -209,7 +240,8 @@ struct SignUpView: View {
         errorMessage = nil
         switch step {
         case .contact: break
-        case .code: step = .contact
+        case .email: step = .contact
+        case .code: step = { if case .phone = contact, backend.isOnline { return Step.email } else { return Step.contact } }()
         case .name: step = .code
         case .finish: step = .name
         }
@@ -221,7 +253,7 @@ struct SignUpView: View {
         Task {
             defer { isWorking = false }
             code = ""
-            if case .email(let email) = contact, backend.isOnline,
+            if let email = verificationEmail, backend.isOnline,
                let serverCode = try? await backend.startLogin(email: email) {
                 expectedCode = serverCode
                 usesServerCode = true
@@ -238,7 +270,7 @@ struct SignUpView: View {
     private func verifyCode() {
         guard step == .code, !isWorking else { return }
         let typed = code.filter(\.isNumber)
-        if usesServerCode, case .email(let email) = contact {
+        if usesServerCode, let email = verificationEmail {
             isWorking = true
             Task {
                 defer { isWorking = false }
@@ -260,6 +292,15 @@ struct SignUpView: View {
         }
     }
 
+    /// E-mail que recebe o código: o contato (se for e-mail) ou o e-mail pedido a quem começou pelo celular.
+    private var verificationEmail: String? {
+        switch contact {
+        case .email(let email): email
+        case .phone: Contact(otherContact).flatMap { $0.isEmail ? $0.serverIdentifier : nil }
+        case nil: nil
+        }
+    }
+
     private func createAccount() {
         guard let contact, let other = Contact(otherContact) else { return }
         var email = "", phone = ""
@@ -276,9 +317,16 @@ struct SignUpView: View {
         Task {
             defer { isWorking = false }
             do {
-                let session = try auth.register(name: name, email: email, phone: phone, password: password)
+                let session: AuthStore.Session
+                if usesServerCode && backend.isLoggedIn {
+                    // Conta no servidor: o código já abriu a sessão; agora grava senha, nome e celular.
+                    try await backend.setPassword(password, name: name, phone: phone.isEmpty ? nil : phone)
+                    session = auth.adoptServer(name: name, email: email, phone: phone)
+                } else {
+                    session = try auth.register(name: name, email: email, phone: phone, password: password)
+                    await backend.silentTestLogin(email: session.email)
+                }
                 account.adopt(session)
-                await backend.silentTestLogin(email: session.email)
                 await backend.syncProfile(account.profile)
                 onFinish()
             } catch {
