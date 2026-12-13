@@ -4,6 +4,7 @@ import SwiftUI
 struct OrdersView: View {
     @Environment(OrderStore.self) private var orders
     @Environment(AppRouter.self) private var router
+    @Environment(BackendStore.self) private var backend
 
     var body: some View {
         @Bindable var router = router
@@ -31,6 +32,11 @@ struct OrdersView: View {
                             }
                         }
                     }
+                }
+            }
+            .refreshable {
+                if let client = backend.client, backend.isLoggedIn {
+                    await orders.resumeRemote(client: client)
                 }
             }
             .navigationTitle("Pedidos")
@@ -66,6 +72,7 @@ private struct OrderRow: View {
     OrdersView()
         .environment(OrderStore(persists: false))
         .environment(AppRouter())
+        .environment(BackendStore())
         .environment(CatalogStore())
         .tint(.brand)
 }

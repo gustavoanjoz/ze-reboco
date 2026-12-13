@@ -27,6 +27,11 @@ final class CatalogStore {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
+    /// Nome curto da loja para cards (sem o aviso "(catálogo de teste)").
+    var storeDisplayName: String {
+        storeName.replacingOccurrences(of: " (catálogo de teste)", with: "")
+    }
+
     var storeID: String? {
         if case .api(let id) = source { return id }
         return nil

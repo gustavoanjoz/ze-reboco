@@ -5,20 +5,22 @@ import SwiftUI
 /// projeto no Google Cloud. Os dois entram num lote futuro.
 struct SocialLoginButtons: View {
     @State private var comingSoon: String?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: Spacing.sm) {
             Button {
                 comingSoon = "Apple"
             } label: {
+                // Como o botão oficial da Apple: preto com texto branco no claro, branco com texto preto no escuro.
                 HStack(spacing: Spacing.sm) {
                     Image(systemName: "apple.logo")
                     Text("Continuar com Apple")
                 }
-                .font(.inter(.body, .semibold))
+                .font(.system(.body, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .foregroundStyle(.primary)
-                .background(Color.surface, in: Capsule())
+                .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+                .background(colorScheme == .dark ? Color.white : Color.black, in: Capsule())
             }
             .buttonStyle(.plain)
 
@@ -29,10 +31,12 @@ struct SocialLoginButtons: View {
                     GoogleMark()
                     Text("Continuar com Google")
                 }
-                .font(.inter(.body, .semibold))
+                // Padrão do Google: fundo branco, borda cinza, texto escuro (#1F1F1F) e o "G" de 4 cores.
+                .font(.system(.body, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 50)
-                .foregroundStyle(.primary)
-                .background(Color.surface, in: Capsule())
+                .foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
+                .background(Color.white, in: Capsule())
+                .overlay { Capsule().strokeBorder(Color(red: 0.45, green: 0.47, blue: 0.46), lineWidth: 1) }
             }
             .buttonStyle(.plain)
         }
@@ -44,14 +48,12 @@ struct SocialLoginButtons: View {
     }
 }
 
-/// "G" simples nas cores do Google, desenhado no app (sem usar o logo oficial como imagem).
+/// "G" oficial do Google, nas 4 cores (asset vetorial google-g, renderizado no original).
 private struct GoogleMark: View {
     var body: some View {
-        Text("G")
-            .font(.system(size: 18, weight: .bold, design: .rounded))
-            .foregroundStyle(
-                LinearGradient(colors: [.blue, .red, .yellow, .green], startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
+        Image("google-g")
+            .resizable()
+            .frame(width: 20, height: 20)
             .accessibilityHidden(true)
     }
 }

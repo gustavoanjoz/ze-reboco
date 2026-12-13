@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Tela de produto, com seletor de quantidade e botão fixo de adicionar ao carrinho.
 struct ProductDetailView: View {
+    @Environment(SnackbarCenter.self) private var snackbar
+    @Environment(AppRouter.self) private var router
     @Environment(CartStore.self) private var cart
     @Environment(CatalogStore.self) private var catalog
     @State private var quantity = 1
@@ -68,6 +70,8 @@ struct ProductDetailView: View {
             QuantityStepper(quantity: $quantity)
             Button {
                 cart.add(product, quantity: quantity)
+                snackbar.show(quantity == 1 ? "Adicionado ao carrinho" : "\(quantity) adicionados ao carrinho",
+                              tone: .success, actionTitle: "Ver carrinho") { router.selectedTab = .cart }
                 addedCount += 1
                 quantity = 1
             } label: {
@@ -87,4 +91,5 @@ struct ProductDetailView: View {
         ProductDetailView(product: SampleData.products[0])
     }
     .environment(CartStore(persists: false)).environment(CatalogStore())
+    .environment(SnackbarCenter()).environment(AppRouter())
 }

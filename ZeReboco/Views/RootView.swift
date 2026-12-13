@@ -15,6 +15,7 @@ struct RootView: View {
     @AppStorage("onboarding.askedLogin") private var askedLogin = false
     @State private var isShowingWelcome = false
     @Environment(AuthStore.self) private var auth
+    @Environment(SnackbarCenter.self) private var snackbar
 
     /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
     private var catalogKey: String {
@@ -26,24 +27,30 @@ struct RootView: View {
         TabView(selection: $router.selectedTab) {
             Tab("Início", image: "ph-house-fill", value: AppTab.home) {
                 HomeView()
+                    .tint(.primary)
             }
             Tab("Carrinho", image: "ph-shopping-cart-fill", value: AppTab.cart) {
                 CartView()
+                    .tint(.primary)
             }
             .badge(cart.count)
             Tab("Pedidos", image: "ph-receipt-fill", value: AppTab.orders) {
                 OrdersView()
+                    .tint(.primary)
             }
             .badge(orders.activeOrders.count)
-            Tab("Conta", image: "ph-user-circle-fill", value: AppTab.account) {
-                AccountView()
-            }
             // No iOS 26 a aba de busca fica separada, à direita da barra de vidro.
             Tab("Busca", image: "ph-magnifying-glass", value: AppTab.search, role: .search) {
                 SearchView()
+                    .tint(.primary)
             }
         }
+        // Aba selecionada na cor da marca, no tom com contraste: #C73600 no claro (5,3:1 sobre branco)
+        // e #FF6A33 no escuro. O conteúdo das abas continua com o tint neutro (.primary).
+        .tint(.brandText)
         .minimizeTabBarOnScroll()
+        .environment(\.reloadCatalog, { await reloadCatalog() })
+        .snackbarHost(snackbar)
         .fullScreenCover(isPresented: $isShowingWelcome, onDismiss: {
             askedLogin = true
             askAddressIfNeeded()
@@ -98,5 +105,6 @@ struct RootView: View {
         .environment(BackendStore())
         .environment(CatalogStore())
         .environment(AuthStore())
+        .environment(SnackbarCenter())
         .tint(.brand)
 }

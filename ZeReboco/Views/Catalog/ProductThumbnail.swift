@@ -36,6 +36,8 @@ struct ProductThumbnail: View {
             }
         }
         .clipShape(shape)
+        // Borda cinza bem fina: no modo claro, a foto de fundo branco não se mistura com o fundo.
+        .overlay { shape.strokeBorder(Color(.separator), lineWidth: 0.5) }
         .accessibilityHidden(true)
     }
 

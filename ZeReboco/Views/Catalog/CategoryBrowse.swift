@@ -24,35 +24,32 @@ extension Category {
     }
 }
 
-/// Cartão de categoria da Busca: nome no canto de cima, ícone 3D girado vazando no canto de baixo.
+/// Cartão de categoria da Busca: cor chapada, ícone 3D grande e centralizado e o nome
+/// centralizado embaixo (de propósito diferente do Spotify, que põe o nome à esquerda e o ícone girado no canto).
 struct CategoryBrowseCard: View {
     let category: Category
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            category.browseColor
-            Text(category.name)
-                .font(.brand(.headline, .bold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .padding(Spacing.md - 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .overlay(alignment: .bottomTrailing) {
+        VStack(spacing: Spacing.xs) {
             Group {
                 if UIImage(named: category.imageName) != nil {
                     Image(category.imageName).resizable().scaledToFit()
                 } else {
-                    PhIcon(category.symbol, size: 44).foregroundStyle(.white.opacity(0.8))
+                    PhIcon(category.symbol, size: 36).foregroundStyle(.white)
                 }
             }
-            .frame(width: 72, height: 72)
-            .rotationEffect(.degrees(22))
-            .offset(x: 14, y: 6)
+            .frame(width: 64, height: 64)
             .accessibilityHidden(true)
+            Text(category.name)
+                .font(.brand(.headline, .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
+        .padding(.vertical, Spacing.md)
+        .padding(.horizontal, Spacing.sm)
+        .frame(maxWidth: .infinity)
+        .background(category.browseColor, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

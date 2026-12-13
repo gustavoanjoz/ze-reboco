@@ -31,8 +31,8 @@ Pedido do Gustavo em 13/12/2026: mesmo jeito de app de banco moderno, com bem me
 - **Abertura**: fundo escuro com imagem/gradiente, frases enormes em maiúsculas, barrinhas de progresso no topo (tipo stories) e dois botões lado a lado embaixo: "Entrar" (pílula escura translúcida) e "Criar conta" (pílula branca). No app: `OnboardingView`.
 - **Entrar**: título grande à esquerda ("Que bom ver você"), subtítulo cinza, campos cinza preenchidos sem borda, link de ajuda na cor de acento, botão principal em pílula (apagado quando desabilitado), divisor "ou" e, embaixo, pílulas brancas iguais para os outros jeitos de entrar (Google, Apple). Fundo cinza claro liso, sem gradiente.
 - **Início**: o número principal (saldo) enorme e centralizado sobre o fundo com gradiente, centavos menores; pílula translúcida embaixo para trocar de conta; atalhos em círculos; cartões translúcidos e blocos pequenos com ícone em círculo. No app (2026-12-13, pedido do Gustavo): topo `ZB` · pílula do endereço · botão da conta (ícone de usuário até ter foto), sobre o banner laranja que some no fundo; carrossel de 3 banners quase 16:9 (`HomeBannerCarousel`, troca a cada 5 s); sem atalhos; categorias em 2x5 com "Todas" na última casa; `PriceText` com centavos menores.
-- **Busca** (estilo Spotify): antes de tocar no campo mostra buscas populares em pílulas, "Em alta" e "Navegar por categorias" em cartões coloridos com o ícone 3D girado no canto (`CategoryBrowseCard`, cor em `Category.browseColor`). Campo focado e vazio: sugestões em lista; digitando: resultados.
-- **Conta**: tela principal só com perfil e menu (ícone em círculo + título + detalhe à direita); cada opção abre a sua subtela (Seus dados, Endereços, Minha loja, Aparência, Servidor, Sobre). Nada de juntar tudo numa tela só.
+- **Busca** (estilo Spotify): antes de tocar no campo mostra buscas populares em pílulas, "Em alta" e "Navegar por categorias" em cartões de cor chapada com o ícone 3D grande no centro e o nome centralizado embaixo (`CategoryBrowseCard`, cor em `Category.browseColor`). Nada de nome à esquerda com ícone girado no canto: fica com cara de Spotify. Campo focado e vazio: sugestões em lista; digitando: resultados.
+- **Conta**: fora da barra de abas; abre pelo botão de usuário no topo da Início. Tela principal só com perfil e menu (ícone em círculo + título + detalhe à direita); cada opção abre a sua subtela (Seus dados, Endereços, Minha loja, Aparência, Servidor, Sobre). Nada de juntar tudo numa tela só.
 
 ## Liquid Glass (iOS 26)
 - Compilado com o Xcode 26: barras de navegação, abas, toolbars e sheets já ficam de vidro sozinhos.
@@ -67,3 +67,15 @@ Valem para toda tela nova:
 
 ## Ícones
 - Phosphor Icons (MIT) em `Assets.xcassets/Phosphor`, via `PhIcon` e `Label(_:ph:)` (Views/PhosphorIcon.swift). Ícones 3D das categorias continuam.
+
+## Ajustes de 13/12/2026 (lote A)
+- **Aba selecionada** na cor da marca com contraste: `.tint(.brandText)` no TabView (#C73600 no claro, #FF6A33 no escuro); o conteúdo das abas segue com `.tint(.primary)`.
+- **Preço** (`PriceText`): "R$" bem menor e cinza, número inteiro em destaque, centavos um pouco menores.
+- **Foto de produto** com borda cinza bem fina (`Color(.separator)`, 0,5 pt), para o branco não se misturar com o fundo claro.
+- **Card de produto** mostra a loja que vende (avatar com iniciais `StoreAvatar` + nome) abaixo do preço.
+- **Login social**: Apple no padrão do botão oficial (preto no claro, branco no escuro); Google no padrão dele (fundo branco, borda cinza, "G" oficial de 4 cores, asset `google-g`).
+- **Início**: categorias, "Peça de novo" (após o 1º pedido entregue), "Para o seu projeto" (tarefas de casa que levam à categoria), "Destaques", "Até R$ 20". "Lojas perto de você" entra no fim, com o marketplace.
+- **Puxar para atualizar** em toda tela que atualiza (Início, categoria, Pedidos, Minha loja). Na Início o indicador é próprio (branco sobre o laranja), porque o nativo some atrás do banner.
+- **Snack bar** (`SnackbarCenter`, `snackbar.show(texto, tone:)`) para avisos curtos: verde sucesso, vermelho erro, com ação opcional ("Ver carrinho").
+- **Busca em listas grandes**: toda lista longa tem campo de busca (ex.: dentro de uma categoria).
+- **Servidor**: opções prontas para tocar e botão Conectar embaixo; "Outro endereço" só para testes.
