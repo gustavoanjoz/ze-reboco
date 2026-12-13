@@ -11,7 +11,7 @@ cd backend
 npm install
 echo "ENVIRONMENT=development" > .dev.vars   # faz /auth/email/start devolver o código
 npm run db:migrate:local
-npm run db:seed:local                      # seeds/0001 e 0002
+npm run db:seed:local                      # seeds/0001, 0002 e 0003
 npm run dev                                  # http://localhost:8787
 ```
 
@@ -68,6 +68,7 @@ npx wrangler d1 create ze-reboco          # copie o database_id para wrangler.to
 npx wrangler d1 migrations apply ze-reboco --remote
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0001_exemplo.sql   # loja de exemplo no centro de SP
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0002_exemplo.sql
+npx wrangler d1 execute ze-reboco --remote --file=./seeds/0003_jardim.sql
 npm run deploy                            # https://ze-reboco-api.<conta>.workers.dev
 ```
 
