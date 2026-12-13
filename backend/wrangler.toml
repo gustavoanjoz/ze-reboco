@@ -5,6 +5,10 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+[vars]
+# ID do cliente iOS do Google (não é segredo; projeto ze-reboco, bundle com.zereboco.app). Vazio = /v1/auth/google responde 503 google_not_configured.
+GOOGLE_CLIENT_ID = "1064522491731-lar8d4hij1n51kfrtdplhvqfqamglf72.apps.googleusercontent.com"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ze-reboco"

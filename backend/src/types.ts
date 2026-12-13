@@ -5,6 +5,8 @@ export interface Env {
   ORDER_LIVE: DurableObjectNamespace;
   /** "development" mostra o código de login na resposta; nunca usar em produção. */
   ENVIRONMENT?: string;
+  /** IDs de cliente OAuth do Google aceitos no id_token (separados por vírgula). Vazio = login Google desligado. */
+  GOOGLE_CLIENT_ID?: string;
 }
 
 export type Role = 'customer' | 'merchant' | 'courier' | 'admin';

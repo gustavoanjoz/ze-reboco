@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Role, SessionUser } from './types';
 import { newId, randomToken, sha256Hex } from './util';
 import { clearRateLimit, hashPassword, normalizePhone, parseIdentifier, rateLimit, verifyPassword } from './password';
+import { type GoogleClaims, verifyGoogleIdToken } from './google';
 
 const SESSION_DAYS = 30;
 const CODE_MINUTES = 10;
@@ -180,6 +181,58 @@ authRoutes.post('/password/set', requireAuth, async (c) => {
     .bind(await hashPassword(password), at, name, phone, c.var.user.id)
     .run();
   return c.json({ ok: true, password_updated_at: at });
+});
+
+/**
+ * "Continuar com Google": o app manda o id_token que o SDK do Google devolveu.
+ * Entra na conta ligada a esse Google, ou na conta com o mesmo e-mail (o Google garante que é verificado), ou cria uma.
+ */
+authRoutes.post('/google', async (c) => {
+  const clientIds = (c.env.GOOGLE_CLIENT_ID ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!clientIds.length) throw new HTTPException(503, { message: 'google_not_configured' });
+  await rateLimit(c.env.DB, `google:ip:${clientIp(c)}`, 30, 900);
+
+  const body = await c.req.json<{ id_token?: string }>().catch(() => ({}) as { id_token?: string });
+  const token = typeof body.id_token === 'string' ? body.id_token : '';
+  let claims: GoogleClaims | null = null;
+  try {
+    claims = token ? await verifyGoogleIdToken(token, clientIds) : null;
+  } catch {
+    // Falha ao buscar as chaves do Google: trata como token não conferido.
+    claims = null;
+  }
+  if (!claims) throw new HTTPException(401, { message: 'invalid_google_token' });
+
+  const db = c.env.DB;
+  const byIdentity = await db
+    .prepare(`SELECT user_id AS id FROM auth_identities WHERE provider = 'google' AND provider_subject = ?`)
+    .bind(claims.sub)
+    .first<{ id: string }>();
+  let userId = byIdentity?.id;
+  if (!userId) {
+    await db.batch([
+      db
+        .prepare('INSERT INTO users (id, name, email) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING')
+        .bind(newId('u'), claims.name ?? '', claims.email),
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO auth_identities (provider, provider_subject, user_id)
+           SELECT 'google', ?, id FROM users WHERE email = ?`,
+        )
+        .bind(claims.sub, claims.email),
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO auth_identities (provider, provider_subject, user_id)
+           SELECT 'email', ?, id FROM users WHERE email = ?`,
+        )
+        .bind(claims.email, claims.email),
+      // Conta antiga sem nome ganha o nome do Google.
+      db.prepare(`UPDATE users SET name = ? WHERE email = ? AND (name IS NULL OR name = '')`).bind(claims.name ?? '', claims.email),
+    ]);
+    userId = (await db.prepare('SELECT id FROM users WHERE email = ?').bind(claims.email).first<{ id: string }>())?.id;
+  }
+  if (!userId) throw new HTTPException(401, { message: 'invalid_google_token' });
+  return c.json(await createSession(db, userId));
 });
 
 /** Sign in with Apple: depende do Apple Developer Program (pago). Fica para depois. */

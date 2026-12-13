@@ -27,6 +27,7 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | `POST /v1/auth/lookup` `{identifier}` | não | E-mail ou celular (11 dígitos, aceita máscara e +55). Devolve `{exists, has_password, kind}`. 10 por minuto por IP (429 `too_many_requests`); 400 `invalid_identifier` |
 | `POST /v1/auth/password/login` `{identifier, password}` | não | Devolve `{token, expires_at}`. 401 `invalid_credentials` para conta inexistente e senha errada. Limite: 8 erros por conta e 30 por IP a cada 15 min (429) |
 | `POST /v1/auth/password/set` `{password, name?, phone?}` | sim | Define ou troca a senha (6 a 128 caracteres, PBKDF2 com sal). 400 `weak_password`, 400 `invalid_phone`, 409 `phone_in_use`. Devolve `{ok, password_updated_at}` |
+| `POST /v1/auth/google` `{id_token}` | não | Confere o id_token do Google (assinatura pelas chaves do Google, `iss`, `aud` = `GOOGLE_CLIENT_ID`, validade, `email_verified`). Entra na conta ligada ao Google ou com o mesmo e-mail, ou cria uma (nome do Google). Devolve `{token, expires_at}`. 401 `invalid_google_token`; 503 `google_not_configured` enquanto `GOOGLE_CLIENT_ID` estiver vazio em `wrangler.toml`; 30 por IP a cada 15 min |
 | `POST /v1/auth/apple` | não | 501 até haver Apple Developer Program |
 | `POST /v1/auth/logout` | sim | Encerra a sessão |
 | `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil; `GET` traz `phone`, `has_password`, `has_avatar` e `avatar_updated_at`. Celular é gravado só com dígitos e é único (400 `invalid_phone`, 409 `phone_in_use`) |
