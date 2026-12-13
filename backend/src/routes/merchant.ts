@@ -80,6 +80,7 @@ interface ProductInput {
   length_cm?: number;
   width_cm?: number;
   height_cm?: number;
+  image_url?: string;
   attributes?: Record<string, string | number | boolean>;
 }
 
@@ -92,16 +93,17 @@ merchantRoutes.get('/products', async (c) => {
 merchantRoutes.post('/products', async (c) => {
   const storeId = await ownStoreId(c);
   const p = await c.req.json<ProductInput>();
+  if (p.image_url !== undefined && !/^https:\/\//.test(p.image_url)) throw new HTTPException(400, { message: 'invalid_image_url' });
   if (!p.name || !p.category_id || !Number.isInteger(p.price_cents)) throw new HTTPException(400, { message: 'invalid_product' });
   const id = newId('p');
   await c.env.DB.prepare(
     `INSERT INTO products (id, store_id, category_id, name, description, brand, unit, price_cents, stock_qty, is_active,
-                           sku, ean, weight_g, length_cm, width_cm, height_cm, attributes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           sku, ean, weight_g, length_cm, width_cm, height_cm, attributes, image_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(id, storeId, p.category_id, p.name, p.description ?? '', p.brand ?? null, p.unit ?? 'un', p.price_cents, p.stock_qty ?? 0,
       Number(p.is_active ?? true), p.sku ?? null, p.ean ?? null, p.weight_g ?? null, p.length_cm ?? null, p.width_cm ?? null,
-      p.height_cm ?? null, JSON.stringify(p.attributes ?? {}))
+      p.height_cm ?? null, JSON.stringify(p.attributes ?? {}), p.image_url ?? null)
     .run();
   return c.json({ id }, 201);
 });
@@ -115,13 +117,14 @@ merchantRoutes.patch('/products/:id', async (c) => {
        price_cents = COALESCE(?, price_cents), stock_qty = COALESCE(?, stock_qty),
        is_active = COALESCE(?, is_active), sku = COALESCE(?, sku), ean = COALESCE(?, ean),
        weight_g = COALESCE(?, weight_g), length_cm = COALESCE(?, length_cm), width_cm = COALESCE(?, width_cm),
-       height_cm = COALESCE(?, height_cm), attributes = COALESCE(?, attributes), updated_at = ?
+       height_cm = COALESCE(?, height_cm), attributes = COALESCE(?, attributes),
+       image_url = COALESCE(?, image_url), updated_at = ?
      WHERE id = ? AND store_id = ?`,
   )
     .bind(p.category_id ?? null, p.name ?? null, p.description ?? null, p.brand ?? null, p.unit ?? null, p.price_cents ?? null,
       p.stock_qty ?? null, p.is_active === undefined ? null : Number(p.is_active), p.sku ?? null, p.ean ?? null,
       p.weight_g ?? null, p.length_cm ?? null, p.width_cm ?? null, p.height_cm ?? null,
-      p.attributes ? JSON.stringify(p.attributes) : null, nowIso(), c.req.param('id'), storeId)
+      p.attributes ? JSON.stringify(p.attributes) : null, p.image_url ?? null, nowIso(), c.req.param('id'), storeId)
     .run();
   if (!res.meta.changes) throw new HTTPException(404, { message: 'product_not_found' });
   return c.json({ ok: true });

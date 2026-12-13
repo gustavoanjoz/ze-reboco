@@ -99,7 +99,7 @@ catalogRoutes.get('/stores/:id', async (c) => {
 });
 
 const PRODUCT_COLUMNS = `p.id, p.category_id, p.name, p.description, p.brand, p.sku, p.ean, p.unit, p.price_cents,
-  p.stock_qty, p.image_key, p.weight_g, p.length_cm, p.width_cm, p.height_cm, p.attributes`;
+  p.stock_qty, p.image_key, p.image_url, p.weight_g, p.length_cm, p.width_cm, p.height_cm, p.attributes`;
 
 export const productOut = (p: Record<string, unknown>) => ({ ...p, attributes: parseJson(p.attributes, {}) });
 
