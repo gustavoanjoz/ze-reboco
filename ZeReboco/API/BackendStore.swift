@@ -115,6 +115,16 @@ final class BackendStore {
         await refreshMe()
     }
 
+    /// Login com Google: a API confere o id_token com o Google (aud = id do cliente iOS),
+    /// cria a conta pelo e-mail se ainda não existir e devolve a sessão.
+    func googleLogin(idToken: String) async throws {
+        guard let client else { throw APIError.network }
+        let response: SessionResponse = try await client.send(
+            "POST", "v1/auth/google", body: GoogleLoginBody(idToken: idToken))
+        token = response.token
+        await refreshMe()
+    }
+
     /// Define a senha (e nome/celular) da conta com sessão aberta: fim do cadastro.
     func setPassword(_ password: String, name: String, phone: String?) async throws {
         guard let client, isLoggedIn else { throw APIError.notLoggedIn }

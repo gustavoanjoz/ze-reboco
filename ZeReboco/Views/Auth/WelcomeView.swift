@@ -8,6 +8,7 @@ struct WelcomeView: View {
     @Environment(AuthStore.self) private var auth
     @Environment(BackendStore.self) private var backend
     @Environment(AccountStore.self) private var account
+    @Environment(AvatarStore.self) private var avatar
     @Environment(\.dismiss) private var dismiss
 
     private enum Step { case choose, identifier, password }
@@ -17,6 +18,8 @@ struct WelcomeView: View {
     @State private var password = ""
     @State private var errorMessage: String?
     @State private var isWorking = false
+    @State private var isGoogleWorking = false
+    @State private var google = GoogleSignIn()
     @State private var isSigningUp = false
     @State private var isForgotPassword = false
     @FocusState private var focused: Field?
@@ -94,7 +97,7 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder private var chooseContent: some View {
-        SocialLoginButtons()
+        SocialLoginButtons(isWorking: isGoogleWorking, onGoogle: googleLogin)
         Button {
             step = .identifier
             focused = .identifier
@@ -226,6 +229,47 @@ struct WelcomeView: View {
                 errorMessage = (error as? LocalizedError)?.errorDescription
             }
         }
+    }
+
+    /// "Continuar com Google": a tela segura do iPhone abre o Google, a API confere o token e
+    /// entra (ou cria a conta pelo e-mail). Se a conta ainda não tem foto, usa a do Google.
+    private func googleLogin() {
+        errorMessage = nil
+        isGoogleWorking = true
+        Task {
+            defer { isGoogleWorking = false }
+            do {
+                let profile = try await google.signIn()
+                guard backend.isOnline else { throw APIError.network }
+                try await backend.googleLogin(idToken: profile.idToken)
+                let user = backend.serverUser
+                let name = (user?.name).flatMap { $0.isEmpty ? nil : $0 } ?? profile.name
+                let session = auth.adoptServer(name: name, email: user?.email ?? profile.email,
+                                               phone: user?.phone ?? "")
+                account.adopt(session)
+                await backend.syncProfile(account.profile)
+                await adoptGooglePicture(profile.pictureURL)
+                dismiss()
+            } catch GoogleSignIn.GoogleError.cancelled {
+                // A pessoa fechou a tela do Google: nada a dizer.
+            } catch {
+                errorMessage = (error as? LocalizedError)?.errorDescription
+                    ?? "Não deu para entrar com o Google. Tente de novo."
+            }
+        }
+    }
+
+    /// Foto do Google vira a foto do perfil só quando a conta ainda não tem uma.
+    private func adoptGooglePicture(_ url: URL?) async {
+        if backend.hasRemoteAvatar {
+            if let data = await backend.downloadAvatar() { avatar.setDownloaded(data) }
+            return
+        }
+        guard avatar.image == nil, let url,
+              let download = try? await URLSession.shared.data(from: url),
+              let image = UIImage(data: download.0),
+              let jpeg = avatar.set(image) else { return }
+        try? await backend.uploadAvatar(jpeg)
     }
 
     /// Login com senha no servidor. Conta criada antes, só neste iPhone, ainda entra pela senha local

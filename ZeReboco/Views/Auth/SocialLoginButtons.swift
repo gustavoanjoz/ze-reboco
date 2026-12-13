@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// "Continuar com Apple" e "Continuar com Google": por enquanto só guardam o lugar.
-/// Login com Apple exige a conta paga de desenvolvedor (US$ 99/ano); Google precisa de um
-/// projeto no Google Cloud. Os dois entram num lote futuro.
+/// "Continuar com Apple" e "Continuar com Google".
+/// Apple ainda só guarda o lugar: exige a conta paga de desenvolvedor (US$ 99/ano).
+/// Google entra de verdade quando o app tem o id do cliente (GoogleConfig) e a tela passa `onGoogle`.
 struct SocialLoginButtons: View {
+    var isWorking = false
+    var onGoogle: (() -> Void)?
     @State private var comingSoon: String?
     @Environment(\.colorScheme) private var colorScheme
 
@@ -25,10 +27,18 @@ struct SocialLoginButtons: View {
             .buttonStyle(.plain)
 
             Button {
-                comingSoon = "Google"
+                if let onGoogle, GoogleConfig.isConfigured {
+                    onGoogle()
+                } else {
+                    comingSoon = "Google"
+                }
             } label: {
                 HStack(spacing: Spacing.sm) {
-                    GoogleMark()
+                    if isWorking {
+                        ProgressView().tint(.gray)
+                    } else {
+                        GoogleMark()
+                    }
                     Text("Continuar com Google")
                 }
                 // Padrão do Google: fundo branco, borda cinza, texto escuro (#1F1F1F) e o "G" de 4 cores.
@@ -39,6 +49,7 @@ struct SocialLoginButtons: View {
                 .overlay { Capsule().strokeBorder(Color(red: 0.45, green: 0.47, blue: 0.46), lineWidth: 1) }
             }
             .buttonStyle(.plain)
+            .disabled(isWorking)
         }
         .alert("Em breve", isPresented: Binding(get: { comingSoon != nil }, set: { if !$0 { comingSoon = nil } })) {
             Button("OK", role: .cancel) {}
