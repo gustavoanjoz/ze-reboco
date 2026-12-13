@@ -24,9 +24,12 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | --- | --- | --- |
 | `POST /v1/auth/email/start` `{email}` | não | Gera código de 6 dígitos (envio de e-mail ainda não ligado) |
 | `POST /v1/auth/email/verify` `{email, code}` | não | Devolve `{token, expires_at}` (30 dias) |
+| `POST /v1/auth/lookup` `{identifier}` | não | E-mail ou celular (11 dígitos, aceita máscara e +55). Devolve `{exists, has_password, kind}`. 10 por minuto por IP (429 `too_many_requests`); 400 `invalid_identifier` |
+| `POST /v1/auth/password/login` `{identifier, password}` | não | Devolve `{token, expires_at}`. 401 `invalid_credentials` para conta inexistente e senha errada. Limite: 8 erros por conta e 30 por IP a cada 15 min (429) |
+| `POST /v1/auth/password/set` `{password, name?, phone?}` | sim | Define ou troca a senha (6 a 128 caracteres, PBKDF2 com sal). 400 `weak_password`, 400 `invalid_phone`, 409 `phone_in_use`. Devolve `{ok, password_updated_at}` |
 | `POST /v1/auth/apple` | não | 501 até haver Apple Developer Program |
 | `POST /v1/auth/logout` | sim | Encerra a sessão |
-| `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil; `GET` traz `has_avatar` e `avatar_updated_at` |
+| `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil; `GET` traz `phone`, `has_password`, `has_avatar` e `avatar_updated_at`. Celular é gravado só com dígitos e é único (400 `invalid_phone`, 409 `phone_in_use`) |
 | `PUT /v1/me/avatar` (corpo = JPEG ou PNG, até 200 KB) · `GET` · `DELETE` | sim | Foto de perfil, guardada no D1. `PUT` responde `{avatar_updated_at}`; `GET` devolve a imagem ou 404 |
 | `GET/POST /v1/me/addresses` · `DELETE /v1/me/addresses/:id` | sim | Endereços (com `lat`, `lng`) |
 | `GET /v1/categories` | não | Categorias (`icon` = SF Symbol) |
@@ -73,9 +76,12 @@ npx wrangler d1 execute ze-reboco --remote --file=./seeds/0002_exemplo.sql
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0003_jardim.sql
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0004_lojas_teste.sql   # 15 lojas de teste
 npx wrangler d1 execute ze-reboco --remote --file=./seeds/0005_catalogo_okinalar.sql   # 9 categorias e 48 produtos do app
+npx wrangler d1 execute ze-reboco --remote --file=./seeds/0006_conta_admin_teste.sql   # conta de teste admin@example.com / 123456
 npm run deploy                            # https://ze-reboco-api.<conta>.workers.dev
 ```
 
 Fotos (R2) estão desligadas por padrão: o R2 exige ativar uma assinatura no painel. Veja o comentário em `wrangler.toml`.
 
 Para testes sem envio de e-mail, `npx wrangler secret put ENVIRONMENT` com o valor `development` faz `/auth/email/start` devolver o código. **Atenção:** assim qualquer pessoa entra com qualquer e-mail. Use só enquanto não houver dados reais, e remova com `npx wrangler secret delete ENVIRONMENT`.
+
+Conta de teste com senha: `admin@example.com` / `123456` (papel cliente, `seeds/0006`). A senha é pública: apague a conta antes de abrir para clientes (`DELETE FROM users WHERE id = 'u_admin_teste'` e as linhas ligadas a ela).

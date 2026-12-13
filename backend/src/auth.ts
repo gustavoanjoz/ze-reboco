@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Role, SessionUser } from './types';
 import { newId, randomToken, sha256Hex } from './util';
+import { clearRateLimit, hashPassword, normalizePhone, parseIdentifier, rateLimit, verifyPassword } from './password';
 
 const SESSION_DAYS = 30;
 const CODE_MINUTES = 10;
@@ -107,6 +108,78 @@ authRoutes.post('/email/verify', async (c) => {
     user = await db.prepare('SELECT id FROM users WHERE email = ?').bind(normalized).first<{ id: string }>();
   }
   return c.json(await createSession(db, user!.id));
+});
+
+const clientIp = (c: { req: { header: (n: string) => string | undefined } }) =>
+  c.req.header('CF-Connecting-IP') ?? 'local';
+
+/** Acha a conta pelo e-mail ou pelo celular (só dígitos). */
+async function findUser(db: D1Database, id: { kind: 'email' | 'phone'; value: string }) {
+  const column = id.kind === 'email' ? 'email' : 'phone';
+  return db
+    .prepare(`SELECT id, password_hash FROM users WHERE ${column} = ?`)
+    .bind(id.value)
+    .first<{ id: string; password_hash: string | null }>();
+}
+
+/**
+ * Primeiro passo do "Continuar com": diz se a conta existe e se já tem senha.
+ * Limite de 10 consultas por minuto por IP, para não virar lista de e-mails.
+ */
+authRoutes.post('/lookup', async (c) => {
+  await rateLimit(c.env.DB, `lookup:ip:${clientIp(c)}`, 10, 60);
+  const { identifier } = await c.req.json<{ identifier?: string }>().catch(() => ({ identifier: '' }));
+  const id = parseIdentifier(identifier);
+  if (!id) throw new HTTPException(400, { message: 'invalid_identifier' });
+  const user = await findUser(c.env.DB, id);
+  return c.json({ exists: !!user, has_password: !!user?.password_hash, kind: id.kind });
+});
+
+/** Login com e-mail ou celular + senha. Erro igual para conta inexistente e senha errada. */
+authRoutes.post('/password/login', async (c) => {
+  const db = c.env.DB;
+  const body = await c.req.json<{ identifier?: string; password?: string }>().catch(() => ({}) as { identifier?: string; password?: string });
+  const id = parseIdentifier(body.identifier);
+  if (!id) throw new HTTPException(400, { message: 'invalid_identifier' });
+  await rateLimit(db, `login:ip:${clientIp(c)}`, 30, 900);
+  await rateLimit(db, `login:id:${id.value}`, 8, 900);
+
+  const user = await findUser(db, id);
+  const ok = await verifyPassword(String(body.password ?? ''), user?.password_hash ?? null);
+  if (!user || !ok) throw new HTTPException(401, { message: 'invalid_credentials' });
+
+  await clearRateLimit(db, `login:id:${id.value}`);
+  return c.json(await createSession(db, user.id));
+});
+
+/**
+ * Define ou troca a senha da conta logada (depois do código de e-mail no cadastro).
+ * Também grava nome e celular, se vierem.
+ */
+authRoutes.post('/password/set', requireAuth, async (c) => {
+  const db = c.env.DB;
+  const body = await c.req.json<{ password?: string; name?: string; phone?: string }>();
+  const password = String(body.password ?? '');
+  if (password.length < 6 || password.length > 128) throw new HTTPException(400, { message: 'weak_password' });
+
+  let phone: string | null = null;
+  if (body.phone != null && body.phone !== '') {
+    phone = normalizePhone(body.phone);
+    if (!phone) throw new HTTPException(400, { message: 'invalid_phone' });
+    const other = await db.prepare('SELECT id FROM users WHERE phone = ? AND id <> ?').bind(phone, c.var.user.id).first();
+    if (other) throw new HTTPException(409, { message: 'phone_in_use' });
+  }
+  const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : null;
+
+  const at = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE users SET password_hash = ?, password_updated_at = ?,
+         name = COALESCE(?, name), phone = COALESCE(?, phone) WHERE id = ?`,
+    )
+    .bind(await hashPassword(password), at, name, phone, c.var.user.id)
+    .run();
+  return c.json({ ok: true, password_updated_at: at });
 });
 
 /** Sign in with Apple: depende do Apple Developer Program (pago). Fica para depois. */

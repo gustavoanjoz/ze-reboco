@@ -2,15 +2,27 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv } from '../types';
 import { newId } from '../util';
+import { normalizePhone } from '../password';
 
 export const meRoutes = new Hono<AppEnv>();
 
-async function avatarInfo(db: D1Database, userId: string) {
-  const row = await db.prepare('SELECT updated_at FROM user_avatars WHERE user_id = ?').bind(userId).first<{ updated_at: string }>();
-  return { has_avatar: !!row, avatar_updated_at: row?.updated_at ?? null };
+async function profileExtras(db: D1Database, userId: string) {
+  const row = await db
+    .prepare(
+      `SELECT u.phone, u.password_hash IS NOT NULL AS has_password, a.updated_at AS avatar_updated_at
+       FROM users u LEFT JOIN user_avatars a ON a.user_id = u.id WHERE u.id = ?`,
+    )
+    .bind(userId)
+    .first<{ phone: string | null; has_password: number; avatar_updated_at: string | null }>();
+  return {
+    phone: row?.phone ?? null,
+    has_password: !!row?.has_password,
+    has_avatar: !!row?.avatar_updated_at,
+    avatar_updated_at: row?.avatar_updated_at ?? null,
+  };
 }
 
-meRoutes.get('/', async (c) => c.json({ user: { ...c.var.user, ...(await avatarInfo(c.env.DB, c.var.user.id)) } }));
+meRoutes.get('/', async (c) => c.json({ user: { ...c.var.user, ...(await profileExtras(c.env.DB, c.var.user.id)) } }));
 
 const MAX_AVATAR_BYTES = 200_000;
 
@@ -56,8 +68,15 @@ meRoutes.delete('/avatar', async (c) => {
 
 meRoutes.patch('/', async (c) => {
   const body = await c.req.json<{ name?: string; phone?: string }>();
+  let phone: string | null = null;
+  if (body.phone != null && body.phone !== '') {
+    phone = normalizePhone(body.phone);
+    if (!phone) throw new HTTPException(400, { message: 'invalid_phone' });
+    const other = await c.env.DB.prepare('SELECT id FROM users WHERE phone = ? AND id <> ?').bind(phone, c.var.user.id).first();
+    if (other) throw new HTTPException(409, { message: 'phone_in_use' });
+  }
   await c.env.DB.prepare('UPDATE users SET name = COALESCE(?, name), phone = COALESCE(?, phone) WHERE id = ?')
-    .bind(body.name ?? null, body.phone ?? null, c.var.user.id)
+    .bind(body.name ?? null, phone, c.var.user.id)
     .run();
   const user = await c.env.DB.prepare('SELECT id, name, email, phone, role FROM users WHERE id = ?')
     .bind(c.var.user.id)
