@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Aba Início: categorias e destaques da loja.
+/// Aba Início: topo com ZB, endereço e conta; carrossel de banners; categorias em 2x5; destaques.
 struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(CatalogStore.self) private var catalog
@@ -8,19 +8,22 @@ struct HomeView: View {
     @Environment(AppRouter.self) private var router
     @State private var isChoosingAddress = false
 
-    /// 4 colunas normalmente; 2 nos tamanhos de acessibilidade do Dynamic Type.
+    /// 5 colunas (2 linhas de 5, a última é "Todas"); 3 nos tamanhos de acessibilidade.
+    private var columnCount: Int { dynamicTypeSize.isAccessibilitySize ? 3 : 5 }
     private var columns: [GridItem] {
-        let count = dynamicTypeSize.isAccessibilitySize ? 2 : 4
-        return Array(repeating: GridItem(.flexible(), spacing: Spacing.md), count: count)
+        Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: columnCount)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
-                    hero
-                        .padding(.bottom, -72)
-                    quickActions
+                    VStack(spacing: Spacing.md) {
+                        topBar
+                        HomeBannerCarousel(slides: bannerSlides)
+                    }
+                    .padding(.top, Spacing.sm)
+                    .background { HeroBanner() }
                     if let error = catalog.errorMessage {
                         Label(error, ph: "exclamationmark.triangle")
                             .font(.inter(.subheadline))
@@ -30,26 +33,26 @@ struct HomeView: View {
                     categoriesSection
                     featuredSection
                 }
-                .padding(.vertical)
+                .padding(.bottom)
             }
             .background(Color.canvas)
-            .navigationTitle("Zé Reboco")
-            // O nome fica dentro do banner laranja; a barra só aparece nas telas internas.
+            .navigationTitle("Início")
+            // O topo (ZB, endereço, conta) é desenhado pela própria tela.
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isChoosingAddress) { AddressChooserView() }
             .overlay { if catalog.isLoading && catalog.products.isEmpty { ProgressView() } }
             .navigationDestination(for: Category.self) { CategoryView(category: $0) }
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
+            .navigationDestination(for: AllCategoriesRoute.self) { _ in AllCategoriesView() }
         }
     }
 
-    /// Topo no estilo dos apps de banco: o prazo em número grande, centralizado, sobre o gradiente,
-    /// com o endereço numa pílula para trocar (como o seletor de contas).
-    private var hero: some View {
-        VStack(spacing: Spacing.sm) {
-            Text("Zé Reboco")
+    /// ZB · endereço · conta. Enquanto não houver foto de perfil, a conta é um ícone de usuário.
+    private var topBar: some View {
+        HStack(spacing: Spacing.sm) {
+            Text("ZB")
                 .font(.brand(.title2, .extraBold))
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Zé Reboco")
                 .accessibilityAddTraits(.isHeader)
 
             Button {
@@ -63,78 +66,57 @@ struct HomeView: View {
                 }
                 .font(.inter(.subheadline, .semibold))
                 .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm)
+                .frame(minHeight: 44)
                 .background(.white.opacity(0.2), in: Capsule())
             }
             .buttonStyle(.plain)
-            .padding(.top, Spacing.md)
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("Entregar em \(account.selectedAddress?.firstLine ?? "endereço não escolhido")")
             .accessibilityHint("Toque para trocar o endereço de entrega")
 
-            Text("Entrega em")
-                .font(.inter(.subheadline, .semibold))
-                .opacity(0.85)
-                .padding(.top, Spacing.sm)
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-                Text(etaParts.number)
-                    .font(.custom(AppFonts.Brand.extraBold.rawValue, size: 56, relativeTo: .largeTitle))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                Text(etaParts.unit)
-                    .font(.brand(.title3, .bold))
-            }
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                if let promised = promisedTime(from: context.date) {
-                    Text("Pedindo agora, chega até \(promised.formatted(date: .omitted, time: .shortened))")
-                        .font(.inter(.subheadline, .semibold))
-                }
-            }
-            Text(bannerSubtitle)
-                .font(.inter(.footnote, .semibold))
-                .opacity(0.9)
-        }
-        // Texto branco em negrito/grande sobre o laranja (contraste ok para texto grande).
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Spacing.md)
-        .padding(.top, Spacing.sm)
-        .padding(.bottom, 96)
-        .background { HeroBanner() }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// "20–35 min" → ("20–35", "min").
-    private var etaParts: (number: String, unit: String) {
-        let eta = catalog.pricing.eta
-        guard let space = eta.lastIndex(of: " ") else { return (eta, "") }
-        return (String(eta[..<space]), String(eta[eta.index(after: space)...]))
-    }
-
-    /// Atalhos em círculos, no estilo dos apps de banco: buscar, pedidos, carrinho e endereço.
-    private var quickActions: some View {
-        HStack(alignment: .top, spacing: 0) {
-            quickAction("Buscar", symbol: "magnifyingglass") { router.selectedTab = .search }
-            quickAction("Pedidos", symbol: "list.bullet.rectangle.fill") { router.selectedTab = .orders }
-            quickAction("Carrinho", symbol: "cart.fill") { router.selectedTab = .cart }
-            quickAction("Endereço", symbol: "mappin.circle.fill") { isChoosingAddress = true }
-        }
-        .padding(.horizontal, Spacing.md)
-    }
-
-    private func quickAction(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: Spacing.sm) {
+            Button {
+                router.selectedTab = .account
+            } label: {
                 Circle()
-                    .fill(Color.surface)
-                    .frame(width: 56, height: 56)
-                    .overlay { PhIcon(symbol, size: 24).foregroundStyle(.primary) }
-                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-                Text(title)
-                    .font(.inter(.caption, .medium))
-                    .foregroundStyle(.primary)
+                    .fill(.white.opacity(0.2))
+                    .frame(width: 44, height: 44)
+                    .overlay { PhIcon("person.fill", size: 20) }
             }
-            .frame(maxWidth: .infinity)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sua conta")
         }
-        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .padding(.horizontal, Spacing.md)
+    }
+
+    /// 3 banners por enquanto: prazo de entrega, frete e uma categoria em destaque.
+    private var bannerSlides: [HomeBannerCarousel.Slide] {
+        var slides: [HomeBannerCarousel.Slide] = [
+            .init(id: "prazo", kicker: "Entrega em", title: catalog.pricing.eta,
+                  subtitle: promisedText, symbol: "bolt.fill", style: .ink),
+        ]
+        if let freeFrom = catalog.pricing.freeFromCents {
+            slides.append(.init(id: "frete", kicker: "Frete grátis", title: "Acima de \(Money.format(cents: freeFrom))",
+                                subtitle: "Juntou o material da obra? A entrega é por nossa conta.",
+                                symbol: "shippingbox.fill", style: .success))
+        } else {
+            slides.append(.init(id: "frete", kicker: catalog.storeName,
+                                title: "Entrega \(Money.format(cents: catalog.pricing.feeCents))",
+                                subtitle: "Pagamento na entrega, por Pix ou dinheiro.",
+                                symbol: "shippingbox.fill", style: .success))
+        }
+        let highlight = catalog.categories.first { $0.id == "tintas" } ?? catalog.categories.first
+        if let highlight {
+            slides.append(.init(id: "categoria", kicker: "Para a sua obra", title: highlight.name,
+                                subtitle: "Tudo o que falta, sem sair do canteiro.",
+                                category: highlight, style: .brand))
+        }
+        return slides
+    }
+
+    private var promisedText: String {
+        guard let promised = promisedTime(from: .now) else { return catalog.storeName }
+        return "Pedindo agora, chega até \(promised.formatted(date: .omitted, time: .shortened))"
     }
 
     /// Horário prometido: agora + o maior tempo da faixa de entrega ("20–35 min" → 35).
@@ -144,35 +126,50 @@ struct HomeView: View {
         return now.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
-    private var bannerSubtitle: String {
-        if let freeFrom = catalog.pricing.freeFromCents {
-            return "Frete grátis acima de \(Money.format(cents: freeFrom))"
-        }
-        return "\(catalog.storeName) · entrega \(Money.format(cents: catalog.pricing.feeCents))"
-    }
-
+    /// Até 9 categorias e, na última casa, "Todas".
     private var categoriesSection: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
+        let shown = Array(catalog.categories.prefix(columnCount * 2 - 1))
+        return VStack(alignment: .leading, spacing: Spacing.sm) {
             Text("Categorias")
                 .font(.brand(.title3))
                 .padding(.horizontal, Spacing.md)
-            LazyVGrid(columns: columns, spacing: Spacing.md) {
-                ForEach(catalog.categories) { category in
+            LazyVGrid(columns: columns, alignment: .center, spacing: Spacing.md) {
+                ForEach(shown) { category in
                     NavigationLink(value: category) {
-                        VStack(spacing: Spacing.sm) {
-                            CategoryIcon(category: category, size: 60, overflows: true)
-                            Text(category.name)
-                                .font(.inter(.caption, .medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
+                        categoryTile(name: category.name) {
+                            CategoryIcon(category: category, size: 56, overflows: true)
                         }
                     }
                     .buttonStyle(.plain)
                 }
+                NavigationLink(value: AllCategoriesRoute()) {
+                    categoryTile(name: "Todas") {
+                        RoundedRectangle(cornerRadius: 56 * 0.22, style: .continuous)
+                            .fill(Color.surface)
+                            .frame(width: 56, height: 56)
+                            .overlay { PhIcon("square.grid.2x2.fill", size: 24).foregroundStyle(.secondary) }
+                            .padding(.top, 56 * 0.16)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Todas as categorias")
             }
             .padding(.horizontal, Spacing.md)
         }
+    }
+
+    private func categoryTile(name: String, @ViewBuilder icon: () -> some View) -> some View {
+        VStack(spacing: Spacing.xs) {
+            icon()
+            Text(name)
+                .font(.inter(.caption2, .medium))
+                .foregroundStyle(.primary)
+                .lineLimit(2, reservesSpace: true)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
 
     private var featuredSection: some View {

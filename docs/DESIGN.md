@@ -24,13 +24,15 @@ Pedido do Gustavo em 13/12/2026: mesmo jeito de app de banco moderno, com bem me
 - O tint global do app é neutro (`.tint(.primary)`). Laranja só onde a tela pede.
 - **Estados**: verde (`Color.success`) para sucesso (entregue, frete grátis, etapas concluídas), vermelho (`Color.danger`) para erro e cancelado. Laranja = em andamento.
 - **Gradiente sutil** no fundo de poucas telas (Início, entrada, cadastro): `AppBackground`, um brilho laranja leve no topo que some no fundo neutro.
-- **Cartões** neutros com cantos de 20 pt (`.card()`); ícones de lista dentro de círculos suaves (`IconBadge`); atalhos da Início em círculos com rótulo embaixo.
+- **Cartões** neutros com cantos de 20 pt (`.card()`); ícones de lista dentro de círculos suaves (`IconBadge`).
 - Não copiar marca, ícones ou imagens do Revolut: só o conceito.
 
 ### O que vimos nas telas reais (Refero e App Store, 13/12/2026)
 - **Abertura**: fundo escuro com imagem/gradiente, frases enormes em maiúsculas, barrinhas de progresso no topo (tipo stories) e dois botões lado a lado embaixo: "Entrar" (pílula escura translúcida) e "Criar conta" (pílula branca). No app: `OnboardingView`.
 - **Entrar**: título grande à esquerda ("Que bom ver você"), subtítulo cinza, campos cinza preenchidos sem borda, link de ajuda na cor de acento, botão principal em pílula (apagado quando desabilitado), divisor "ou" e, embaixo, pílulas brancas iguais para os outros jeitos de entrar (Google, Apple). Fundo cinza claro liso, sem gradiente.
-- **Início**: o número principal (saldo) enorme e centralizado sobre o fundo com gradiente, centavos menores; pílula translúcida embaixo para trocar de conta; atalhos em círculos; cartões translúcidos e blocos pequenos com ícone em círculo. No app: prazo de entrega enorme no topo, pílula do endereço, atalhos em círculos e `PriceText` com centavos menores.
+- **Início**: o número principal (saldo) enorme e centralizado sobre o fundo com gradiente, centavos menores; pílula translúcida embaixo para trocar de conta; atalhos em círculos; cartões translúcidos e blocos pequenos com ícone em círculo. No app (2026-12-13, pedido do Gustavo): topo `ZB` · pílula do endereço · botão da conta (ícone de usuário até ter foto), sobre o banner laranja que some no fundo; carrossel de 3 banners quase 16:9 (`HomeBannerCarousel`, troca a cada 5 s); sem atalhos; categorias em 2x5 com "Todas" na última casa; `PriceText` com centavos menores.
+- **Busca** (estilo Spotify): antes de tocar no campo mostra buscas populares em pílulas, "Em alta" e "Navegar por categorias" em cartões coloridos com o ícone 3D girado no canto (`CategoryBrowseCard`, cor em `Category.browseColor`). Campo focado e vazio: sugestões em lista; digitando: resultados.
+- **Conta**: tela principal só com perfil e menu (ícone em círculo + título + detalhe à direita); cada opção abre a sua subtela (Seus dados, Endereços, Minha loja, Aparência, Servidor, Sobre). Nada de juntar tudo numa tela só.
 
 ## Liquid Glass (iOS 26)
 - Compilado com o Xcode 26: barras de navegação, abas, toolbars e sheets já ficam de vidro sozinhos.

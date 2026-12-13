@@ -22,6 +22,8 @@ enum SampleData {
         Category(id: "iluminacao", name: "Iluminação", symbol: "lightbulb.fill"),
         Category(id: "casa", name: "Casa e Construção", symbol: "house.fill"),
         Category(id: "utilidades", name: "Utilidades", symbol: "sparkles"),
+        // Jardim (pedido do Gustavo, 13/12/2026): público é o dono de casa que faz por conta própria.
+        Category(id: "jardim", name: "Jardim", symbol: "leaf.fill"),
     ]
 
     static let products: [Product] = [
@@ -73,6 +75,11 @@ enum SampleData {
         Product(id: "okl46", name: "LIMPA GRILL FERJA 500ML", detail: "", unit: "un", priceCents: 2263, categoryID: "utilidades", symbol: "sparkles", imagePath: "405175896/1-970ynmxtq6.jpg"),
         Product(id: "okl47", name: "ROLO ADESIVO 3M SCOTH-BRITE 100MMX3,1M 340430 7891040102518", detail: "", unit: "un", priceCents: 1890, categoryID: "utilidades", symbol: "sparkles", imagePath: "404899480/1-b4a6j850v8.jpg"),
         Product(id: "okl48", name: "FOLHA 3M 134X240 ULT.FINO MULTI-FLEX SUF 612081 7891040089635", detail: "", unit: "un", priceCents: 990, categoryID: "utilidades", symbol: "sparkles", imagePath: "404899433/1-7tufhjloy3.jpg"),
+        // Jardim: itens de EXEMPLO (nomes e preços inventados, sem foto) até a loja ter a categoria.
+        Product(id: "jd01", name: "Mangueira de jardim 15 m com esguicho", detail: "Exemplo para teste", unit: "un", priceCents: 7990, categoryID: "jardim", symbol: "leaf.fill"),
+        Product(id: "jd02", name: "Terra vegetal adubada 20 kg", detail: "Exemplo para teste", unit: "saco", priceCents: 1990, categoryID: "jardim", symbol: "leaf.fill"),
+        Product(id: "jd03", name: "Luva de jardinagem", detail: "Exemplo para teste", unit: "par", priceCents: 1490, categoryID: "jardim", symbol: "leaf.fill"),
+        Product(id: "jd04", name: "Tesoura de poda", detail: "Exemplo para teste", unit: "un", priceCents: 3990, categoryID: "jardim", symbol: "leaf.fill"),
     ]
 
     static func products(in category: Category) -> [Product] {
