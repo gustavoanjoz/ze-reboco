@@ -85,3 +85,9 @@ Valem para toda tela nova:
 - **Lojas perto de você**: última seção da Início, todas as lojas por distância (`GET /v1/stores?scope=all`), 20 por vez, carregando ao chegar no fim. Linha: avatar na cor da loja, nome, bairro · distância, prazo · taxa (ou "Fechada agora"/"Não entrega no seu endereço").
 - **Tela de loja** (`StoreView`): capa com gradiente na cor da loja, avatar, prazo, taxa e mínimo, busca e filtros de categoria; produtos carregados aos poucos (30 por página).
 - Card e detalhe do produto mostram a loja que vende; no detalhe, tocar na loja abre a tela dela.
+
+## Endereço com mapa (lote B, 13/12/2026)
+- Novo endereço = mapa em tela cheia + painel arredondado embaixo (conteúdo ancorado embaixo).
+- Começa pelo mínimo: CEP (ViaCEP) ou "Usar minha localização". O endereço só aparece depois disso.
+- Pino fixo no centro; a pessoa arrasta o mapa. Quando o mapa para, rua, bairro, cidade e CEP vêm do ponto do pino (busca com atraso de 0,4 s, porque o iPhone limita essas buscas). O número digitado não é sobrescrito.
+- Tipo de local em segmentos; "Outro" pede um apelido (vira o rótulo do endereço). Quem recebe: "Eu" ou "Outra pessoa" (nome e celular).

@@ -35,7 +35,33 @@ enum LocationService {
         return address
     }
 
-    private static func currentLocation() async throws -> CLLocation {
+    /// Endereço do ponto do mapa (onde o pino está). Mantém número, complemento e o resto que a pessoa digitou.
+    static func address(at coordinate: CLLocationCoordinate2D, base: Address) async throws -> Address {
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let placemarks = try? await CLGeocoder().reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "pt_BR"))
+        guard let place = placemarks?.first else { throw LocationError.notFound }
+        var address = base
+        if let street = place.thoroughfare { address.street = street }
+        if address.number.isEmpty, let number = place.subThoroughfare { address.number = number }
+        if let district = place.subLocality { address.neighborhood = district }
+        if let city = place.locality { address.city = city }
+        if let state = place.administrativeArea { address.state = state }
+        if let cep = place.postalCode { address.cep = cep }
+        address.lat = coordinate.latitude
+        address.lng = coordinate.longitude
+        address.remoteID = nil
+        return address
+    }
+
+    /// Ponto no mapa a partir do endereço do CEP (rua, cidade, UF).
+    static func coordinate(for address: Address) async -> CLLocationCoordinate2D? {
+        let text = [address.street, address.number, address.neighborhood, address.city, address.state, address.cep, "Brasil"]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+        let placemarks = try? await CLGeocoder().geocodeAddressString(text, in: nil, preferredLocale: Locale(identifier: "pt_BR"))
+        return placemarks?.first?.location?.coordinate
+    }
+
+    static func currentLocation() async throws -> CLLocation {
         // A sessão pede a permissão "durante o uso" na primeira vez (iOS 18).
         let session = CLServiceSession(authorization: .whenInUse)
         defer { session.invalidate() }
