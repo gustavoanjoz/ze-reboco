@@ -18,6 +18,7 @@ enum Phosphor {
         "bolt.car.fill": "ph-moped-fill",
         "bolt.fill": "ph-lightning-fill",
         "briefcase.fill": "ph-briefcase-fill",
+        "camera.fill": "ph-camera-fill",
         "car.fill": "ph-truck-fill",
         "cart": "ph-shopping-cart",
         "cart.fill": "ph-shopping-cart-fill",

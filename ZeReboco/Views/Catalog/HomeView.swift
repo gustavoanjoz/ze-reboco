@@ -113,10 +113,8 @@ struct HomeView: View {
             Button {
                 isShowingAccount = true
             } label: {
-                Circle()
-                    .fill(.white.opacity(0.2))
-                    .frame(width: 44, height: 44)
-                    .overlay { PhIcon("person.fill", size: 20) }
+                UserAvatar(size: 44, placeholderFill: AnyShapeStyle(.white.opacity(0.2)))
+                    .overlay { Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5) }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Sua conta")
@@ -364,7 +362,7 @@ struct HomeProject: Identifiable {
 }
 
 #Preview {
-    HomeView().environment(BackendStore()).environment(SnackbarCenter()).environment(OrderStore(persists: false)).environment(CartStore(persists: false)).environment(CatalogStore()).environment(AccountStore()).environment(AppRouter())
+    HomeView().environment(AvatarStore(persists: false)).environment(BackendStore()).environment(SnackbarCenter()).environment(OrderStore(persists: false)).environment(CartStore(persists: false)).environment(CatalogStore()).environment(AccountStore()).environment(AppRouter())
 }
 
 /// Banner laranja grande do topo da Início: laranja cheio em cima, que vai se apagando até

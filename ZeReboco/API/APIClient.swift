@@ -60,6 +60,41 @@ struct APIClient {
         }
     }
 
+    /// Envia um arquivo (ex.: foto JPEG) como corpo binário.
+    func upload(_ method: String, _ path: String, data: Data, contentType: String) async throws {
+        var request = try request(method, path)
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
+        let response: URLResponse
+        let body: Data
+        do {
+            (body, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIError.network
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let code = (try? Self.decoder.decode(ErrorBody.self, from: body))?.error ?? "http_\(status)"
+            throw APIError.server(status: status, code: code)
+        }
+    }
+
+    /// Baixa um arquivo da API. 404 = não existe (nil).
+    func download(_ path: String) async throws -> Data? {
+        var request = try request("GET", path)
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIError.network
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 404 { return nil }
+        guard (200..<300).contains(status) else { throw APIError.server(status: status, code: "http_\(status)") }
+        return data
+    }
+
     /// URL do WebSocket (ws/wss) para uma rota.
     func webSocketRequest(_ path: String) -> URLRequest {
         var components = URLComponents(url: url(path), resolvingAgainstBaseURL: false)!

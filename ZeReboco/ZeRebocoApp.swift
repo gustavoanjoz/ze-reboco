@@ -10,6 +10,7 @@ struct ZeRebocoApp: App {
     @State private var catalog = CatalogStore()
     @State private var auth = AuthStore()
     @State private var snackbar = SnackbarCenter()
+    @State private var avatar = AvatarStore()
     @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     init() {
@@ -27,6 +28,7 @@ struct ZeRebocoApp: App {
                 .environment(catalog)
                 .environment(auth)
                 .environment(snackbar)
+                .environment(avatar)
                 .font(.inter())
                 // Acento neutro; o laranja entra só onde é pedido (regra 60-30-10).
                 .tint(.primary)

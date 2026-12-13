@@ -84,10 +84,32 @@ final class BackendStore {
         do {
             let me: MeResponse = try await client.send("GET", "v1/me")
             role = me.user.role
+            hasRemoteAvatar = me.user.hasAvatar ?? false
         } catch APIError.server(status: 401, _) {
             token = nil
             role = nil
         } catch {}
+    }
+
+    /// A conta no servidor já tem foto de perfil (GET /v1/me → has_avatar).
+    private(set) var hasRemoteAvatar = false
+
+    /// Foto de perfil na nuvem (D1). Só com sessão na API.
+    func uploadAvatar(_ jpeg: Data) async throws {
+        guard let client, isLoggedIn else { throw APIError.notLoggedIn }
+        try await client.upload("PUT", "v1/me/avatar", data: jpeg, contentType: "image/jpeg")
+        hasRemoteAvatar = true
+    }
+
+    func downloadAvatar() async -> Data? {
+        guard let client, isLoggedIn else { return nil }
+        return try? await client.download("v1/me/avatar")
+    }
+
+    func deleteAvatar() async {
+        guard let client, isLoggedIn else { return }
+        _ = try? await client.send("DELETE", "v1/me/avatar", as: APIClient.Empty.self)
+        hasRemoteAvatar = false
     }
 
     func logout() async {

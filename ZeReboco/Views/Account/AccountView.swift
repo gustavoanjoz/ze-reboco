@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Conta: tela principal só com o perfil e o menu. Cada opção abre a sua subtela,
 /// para não juntar tudo numa tela só. Não é mais aba: abre pelo botão de usuário no topo da Início,
@@ -9,6 +10,12 @@ struct AccountView: View {
     @Environment(AccountStore.self) private var account
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var isShowingWelcome = false
+    @Environment(AvatarStore.self) private var avatar
+    @Environment(SnackbarCenter.self) private var snackbar
+    @State private var isChoosingPhoto = false
+    @State private var isShowingLibrary = false
+    @State private var isShowingCamera = false
+    @State private var pickedItem: PhotosPickerItem?
 
     var body: some View {
         List {
@@ -52,11 +59,50 @@ struct AccountView: View {
     /// Foto (por enquanto, ícone de usuário), nome e contato. Sem login, convida a entrar.
     private var profileHeader: some View {
         VStack(spacing: Spacing.sm) {
-            Circle()
-                .fill(Color.surface)
-                .frame(width: 80, height: 80)
-                .overlay { PhIcon("person.fill", size: 36).foregroundStyle(.secondary) }
-                .accessibilityHidden(true)
+            Button {
+                isChoosingPhoto = true
+            } label: {
+                UserAvatar(size: 88)
+                    .foregroundStyle(.secondary)
+                    .overlay(alignment: .bottomTrailing) {
+                        Circle().fill(Color.primary)
+                            .frame(width: 28, height: 28)
+                            .overlay { PhIcon("camera.fill", size: 14).foregroundStyle(Color(.systemBackground)) }
+                            .overlay { Circle().strokeBorder(Color.canvas, lineWidth: 2) }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(avatar.image == nil ? "Adicionar foto" : "Trocar foto")
+            .confirmationDialog("Foto do perfil", isPresented: $isChoosingPhoto) {
+                Button("Escolher da galeria") { isShowingLibrary = true }
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button("Tirar foto") { isShowingCamera = true }
+                }
+                if avatar.image != nil {
+                    Button("Remover foto", role: .destructive) {
+                        avatar.remove()
+                        Task { await backend.deleteAvatar() }
+                    }
+                }
+            } message: {
+                Text(backend.isLoggedIn ? "A foto fica guardada na sua conta." : "Sem sessão no servidor, a foto fica só neste iPhone.")
+            }
+            .photosPicker(isPresented: $isShowingLibrary, selection: $pickedItem, matching: .images)
+            .fullScreenCover(isPresented: $isShowingCamera) {
+                CameraPicker { image in savePhoto(image) }
+                .ignoresSafeArea()
+            }
+            .onChange(of: pickedItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        savePhoto(image)
+                    } else {
+                        snackbar.show("Não deu para abrir essa foto", tone: .error)
+                    }
+                    pickedItem = nil
+                }
+            }
             if let session = auth.session {
                 Text(session.name)
                     .font(.brand(.title2, .bold))
@@ -73,6 +119,23 @@ struct AccountView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Spacing.md)
+    }
+
+    /// Guarda no iPhone e, com sessão na API, manda para a nuvem.
+    private func savePhoto(_ image: UIImage) {
+        let jpeg = avatar.set(image)
+        guard backend.isLoggedIn, let jpeg else {
+            snackbar.show("Foto atualizada", tone: .success)
+            return
+        }
+        Task {
+            do {
+                try await backend.uploadAvatar(jpeg)
+                snackbar.show("Foto salva na sua conta", tone: .success)
+            } catch {
+                snackbar.show("Foto salva no iPhone, mas não deu para enviar à nuvem", tone: .error)
+            }
+        }
     }
 
     private func menuItem(_ title: String, symbol: String, detail: String?,
@@ -329,4 +392,5 @@ extension Bundle {
         .environment(CatalogStore())
         .environment(AuthStore())
         .environment(SnackbarCenter())
+        .environment(AvatarStore(persists: false))
 }

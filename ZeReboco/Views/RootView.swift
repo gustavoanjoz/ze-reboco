@@ -16,6 +16,7 @@ struct RootView: View {
     @State private var isShowingWelcome = false
     @Environment(AuthStore.self) private var auth
     @Environment(SnackbarCenter.self) private var snackbar
+    @Environment(AvatarStore.self) private var avatar
 
     /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
     private var catalogKey: String {
@@ -71,8 +72,18 @@ struct RootView: View {
         .task(id: backend.token) {
             if let client = backend.client, backend.isLoggedIn {
                 await backend.refreshMe()
+                await syncAvatar()
                 await orders.resumeRemote(client: client)
             }
+        }
+    }
+
+    /// Ao entrar: baixa a foto da conta se este iPhone não tem; se só o iPhone tem, envia.
+    private func syncAvatar() async {
+        if backend.hasRemoteAvatar {
+            if avatar.image == nil, let data = await backend.downloadAvatar() { avatar.setDownloaded(data) }
+        } else if let jpeg = avatar.jpegData {
+            try? await backend.uploadAvatar(jpeg)
         }
     }
 
@@ -105,5 +116,6 @@ struct RootView: View {
         .environment(CatalogStore())
         .environment(AuthStore())
         .environment(SnackbarCenter())
+        .environment(AvatarStore(persists: false))
         .tint(.brand)
 }
