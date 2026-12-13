@@ -160,7 +160,7 @@ struct HomeView: View {
                 ForEach(catalog.categories) { category in
                     NavigationLink(value: category) {
                         VStack(spacing: Spacing.sm) {
-                            CategoryIcon(category: category, size: 60)
+                            CategoryIcon(category: category, size: 60, overflows: true)
                             Text(category.name)
                                 .font(.inter(.caption, .medium))
                                 .foregroundStyle(.primary)
