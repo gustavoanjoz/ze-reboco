@@ -96,10 +96,10 @@ struct CheckoutView: View {
                 } footer: {
                     if backend.isOnline && !backend.isLoggedIn {
                         Label("Entre com seu e-mail na aba Conta para fazer pedidos.", ph: "person.crop.circle.badge.exclamationmark")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.danger)
                     } else if cart.missingForMinimumCents > 0 {
                         Label("Faltam \(Money.format(cents: cart.missingForMinimumCents)) para o pedido mínimo da loja.", ph: "exclamationmark.circle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.danger)
                     } else {
                         Label("\(catalog.storeName) · entrega em \(catalog.pricing.eta)", ph: "clock")
                     }
@@ -138,6 +138,7 @@ struct CheckoutView: View {
 
                     if payment == .cash {
                         Toggle("Precisa de troco?", isOn: $needsChange)
+                            .tint(Color.success)
                         if needsChange {
                             TextField("Troco para quanto?", text: $changeFor, prompt: Text("R$ 0,00"))
                                 .keyboardType(.numberPad)
@@ -150,7 +151,7 @@ struct CheckoutView: View {
                 } footer: {
                     if let changeError {
                         Label(changeError, ph: "exclamationmark.circle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.danger)
                     }
                 }
 
@@ -230,11 +231,11 @@ struct CheckoutView: View {
             }
             ForEach(quote?.problems ?? [], id: \.self) { problem in
                 Label(DeliveryTime.problemMessage(problem), ph: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.danger)
             }
             if let quoteError {
                 Label(quoteError, ph: "exclamationmark.circle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.danger)
             }
         } footer: {
             Text("Se passar do horário, use \"Reportar problema\" no pedido. A loja vê na hora.")

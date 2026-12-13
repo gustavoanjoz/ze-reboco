@@ -48,7 +48,7 @@ struct RootView: View {
             askedLogin = true
             askAddressIfNeeded()
         }) {
-            WelcomeView()
+            OnboardingView()
         }
         .sheet(isPresented: $isAskingAddress, onDismiss: { askedAddress = true }) {
             AddressFormView(isFirstUse: true)

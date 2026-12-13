@@ -5,7 +5,7 @@ Onde a skill fala de web (hover, cursor, breakpoints, Google Fonts), valem as di
 
 ## Direção visual
 - Estilo **minimalista/funcional**: fundo do sistema, muito espaço em branco, hierarquia por tipografia.
-- Paleta "cinza industrial + laranja de segurança": tons neutros do sistema e o laranja da marca como destaque.
+- Paleta "cinza industrial + laranja de segurança": tons neutros do sistema e o laranja da marca só como acento (60-30-10).
 - Tipografia (pedido do Gustavo, 12/12/2026), sempre com Dynamic Type (`relativeTo:`), nada de tamanho fixo em texto:
   - **Bricolage Grotesque** (`Font.brand`): marca e destaques. Títulos da barra de navegação, títulos de seção, nome do produto na tela de detalhe, faixa de entrega.
   - **Inter** (`Font.inter`): texto normal. Nome do item no card, preços, listas, formulários, botões. É a fonte padrão do app (aplicada na raiz).
@@ -16,8 +16,21 @@ Onde a skill fala de web (hover, cursor, breakpoints, Google Fonts), valem as di
 - Categorias: ilustração 3D (`categoria-<id>` no Assets.xcassets, PNG com transparência, 120 px @2x e 180 px @3x, Render As: Original) sobre quadrado laranja a 10%, desenhada por `CategoryIcon`. Sem o asset, volta o SF Symbol. Os PNGs atuais são provisórios (Microsoft Fluent Emoji 3D, MIT, `docs/licencas/FluentEmoji-MIT.txt`); os definitivos virão do Nano Banana com o mesmo nome de arquivo. Nunca sobre vidro.
 
 ## Tema
-- Por decisão do Gustavo (12/12/2026), o app fica **sempre claro**: `INFOPLIST_KEY_UIUserInterfaceStyle = Light` nas configurações do target.
-- O modo escuro continua pronto (cores do catálogo de assets têm variante escura). Para ativar, basta remover essa linha do `project.pbxproj` (Debug e Release).
+- Modo escuro de volta (13/12/2026): o app segue o iPhone por padrão e a aba Conta tem **Aparência: Automático / Claro / Escuro** (`AppAppearance`, guardado em `@AppStorage("appearance")`).
+
+## Estilo visual (inspirado no Revolut, em laranja)
+Pedido do Gustavo em 13/12/2026: mesmo jeito de app de banco moderno, com bem menos laranja.
+- **60-30-10**: 60% fundo neutro (`Color.canvas`), 30% superfícies e texto (`Color.surface`, primary/secondary), 10% laranja (`Color.brand`) só como acento: botão principal, item selecionado, um ícone de destaque por bloco.
+- O tint global do app é neutro (`.tint(.primary)`). Laranja só onde a tela pede.
+- **Estados**: verde (`Color.success`) para sucesso (entregue, frete grátis, etapas concluídas), vermelho (`Color.danger`) para erro e cancelado. Laranja = em andamento.
+- **Gradiente sutil** no fundo de poucas telas (Início, entrada, cadastro): `AppBackground`, um brilho laranja leve no topo que some no fundo neutro.
+- **Cartões** neutros com cantos de 20 pt (`.card()`); ícones de lista dentro de círculos suaves (`IconBadge`); atalhos da Início em círculos com rótulo embaixo.
+- Não copiar marca, ícones ou imagens do Revolut: só o conceito.
+
+### O que vimos nas telas reais (Refero e App Store, 13/12/2026)
+- **Abertura**: fundo escuro com imagem/gradiente, frases enormes em maiúsculas, barrinhas de progresso no topo (tipo stories) e dois botões lado a lado embaixo: "Entrar" (pílula escura translúcida) e "Criar conta" (pílula branca). No app: `OnboardingView`.
+- **Entrar**: título grande à esquerda ("Que bom ver você"), subtítulo cinza, campos cinza preenchidos sem borda, link de ajuda na cor de acento, botão principal em pílula (apagado quando desabilitado), divisor "ou" e, embaixo, pílulas brancas iguais para os outros jeitos de entrar (Google, Apple). Fundo cinza claro liso, sem gradiente.
+- **Início**: o número principal (saldo) enorme e centralizado sobre o fundo com gradiente, centavos menores; pílula translúcida embaixo para trocar de conta; atalhos em círculos; cartões translúcidos e blocos pequenos com ícone em círculo. No app: prazo de entrega enorme no topo, pílula do endereço, atalhos em círculos e `PriceText` com centavos menores.
 
 ## Liquid Glass (iOS 26)
 - Compilado com o Xcode 26: barras de navegação, abas, toolbars e sheets já ficam de vidro sozinhos.

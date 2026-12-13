@@ -43,7 +43,7 @@ struct SignUpView: View {
                 if let errorMessage {
                     Label(errorMessage, ph: "exclamationmark.circle")
                         .font(.inter(.subheadline))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.danger)
                 }
 
                 Button(action: next) {
@@ -63,6 +63,7 @@ struct SignUpView: View {
             }
             .padding(Spacing.md)
         }
+        .background(Color.canvas)
         .navigationTitle("Criar conta")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

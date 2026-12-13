@@ -111,16 +111,13 @@ private struct MerchantOrderRow: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             NavigationLink(value: order) {
                 HStack(spacing: Spacing.md) {
-                    PhIcon(order.stage.symbol, size: 24)
-                        .foregroundStyle(order.isOpen ? Color.brand : Color.secondary)
-                        .frame(width: 32)
-                        .accessibilityHidden(true)
+                    IconBadge(symbol: order.stage.symbol, tone: order.stage.tone)
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text("Pedido \(order.shortID)")
                             .font(.inter(.headline, .semibold))
                         Text(order.stage.title)
                             .font(.inter(.subheadline))
-                            .foregroundStyle(order.isOpen ? Color.brandText : Color.secondary)
+                            .foregroundStyle(order.stage.tone == .brand ? Color.brandText : order.stage.tone)
                         Text(subtitle)
                             .font(.inter(.footnote))
                             .foregroundStyle(.secondary)

@@ -24,7 +24,7 @@ struct MerchantOrderDetailView: View {
             if let order {
                 Section("Status") {
                     Label(stage.title, ph: stage.symbol)
-                        .foregroundStyle(stage.isOpen ? Color.brandText : Color.secondary)
+                        .foregroundStyle(stage.tone == .brand ? Color.brandText : stage.tone)
                 }
 
                 Section("Itens para separar") {

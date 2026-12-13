@@ -44,7 +44,7 @@ struct CartView: View {
                             .font(.inter(.subheadline))
                         if let freeFrom = cart.pricing.freeFromCents, freeFrom > 0 {
                             ProgressView(value: Double(min(cart.subtotalCents, freeFrom)), total: Double(freeFrom))
-                                .tint(Color.brand)
+                                .tint(Color.success)
                                 .accessibilityHidden(true)
                         }
                     }

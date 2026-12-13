@@ -10,6 +10,7 @@ struct AccountView: View {
     @State private var isLoggingIn = false
     @State private var isShowingWelcome = false
     @Environment(AuthStore.self) private var auth
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var serverDraft = ""
     @State private var serverStatus: String?
 
@@ -111,6 +112,17 @@ struct AccountView: View {
                     Text(backend.isOnline
                          ? "Conectado à API. Catálogo da loja: \(catalog.storeName)."
                          : "Sem servidor: o app usa o catálogo de teste e pedidos simulados.")
+                }
+
+                Section {
+                    Picker("Aparência", selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Aparência")
+                } footer: {
+                    Text("Automático segue o modo claro ou escuro do iPhone.")
                 }
 
                 Section("Sobre") {

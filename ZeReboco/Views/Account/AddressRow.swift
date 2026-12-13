@@ -7,7 +7,7 @@ struct AddressRow: View {
     var body: some View {
         HStack(spacing: Spacing.md) {
             PhIcon(address.symbol, size: 24)
-                .foregroundStyle(Color.brand)
+                .foregroundStyle(.secondary)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {

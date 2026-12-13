@@ -12,11 +12,11 @@ struct ProductCard: View {
                 .foregroundStyle(.primary)
                 .lineLimit(3, reservesSpace: true)
                 .multilineTextAlignment(.leading)
-            Text(product.formattedPrice)
-                .font(.inter(.subheadline, .semibold))
+            PriceText(cents: product.priceCents, style: .body)
                 .foregroundStyle(.primary)
         }
         .frame(width: 120, alignment: .leading)
+        .card(padding: Spacing.sm)
         .accessibilityElement(children: .combine)
     }
 }

@@ -48,7 +48,7 @@ struct OTPField: View {
         return Text(digit)
             .font(.brand(.title, .bold))
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: Radius.field))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(isCurrent ? Color.brand : Color.clear, lineWidth: 2)

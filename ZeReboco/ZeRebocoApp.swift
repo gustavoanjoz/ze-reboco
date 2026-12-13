@@ -9,6 +9,7 @@ struct ZeRebocoApp: App {
     @State private var backend = BackendStore()
     @State private var catalog = CatalogStore()
     @State private var auth = AuthStore()
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     init() {
         AppFonts.register()
@@ -25,7 +26,9 @@ struct ZeRebocoApp: App {
                 .environment(catalog)
                 .environment(auth)
                 .font(.inter())
-                .tint(.brand)
+                // Acento neutro; o laranja entra só onde é pedido (regra 60-30-10).
+                .tint(.primary)
+                .preferredColorScheme(appearance.colorScheme)
         }
     }
 }

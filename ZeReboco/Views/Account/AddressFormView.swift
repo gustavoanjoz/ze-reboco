@@ -44,7 +44,7 @@ struct AddressFormView: View {
                         .disabled(isLocating)
                     } footer: {
                         if let locationError {
-                            Label(locationError, ph: "exclamationmark.circle").foregroundStyle(.red)
+                            Label(locationError, ph: "exclamationmark.circle").foregroundStyle(Color.danger)
                         } else {
                             Text("Preenchemos a rua e o bairro. Confira o número antes de salvar.")
                         }
@@ -80,7 +80,7 @@ struct AddressFormView: View {
                     Text("CEP")
                 } footer: {
                     if let cepError {
-                        Label(cepError, ph: "exclamationmark.circle").foregroundStyle(.red)
+                        Label(cepError, ph: "exclamationmark.circle").foregroundStyle(Color.danger)
                     } else {
                         Text("Digite o CEP para preencher a rua e o bairro.")
                     }
@@ -115,6 +115,7 @@ struct AddressFormView: View {
 
                 Section {
                     Toggle("Outra pessoa vai receber", isOn: $someoneElseReceives.animation())
+                        .tint(Color.success)
                     if someoneElseReceives {
                         TextField("Nome de quem recebe", text: $address.recipientName)
                             .textContentType(.name)

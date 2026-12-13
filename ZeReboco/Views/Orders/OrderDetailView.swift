@@ -17,7 +17,7 @@ struct OrderDetailView: View {
                 Section {
                     if order.status == .canceled {
                         Label("Pedido cancelado", ph: OrderStatus.canceled.symbol)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.danger)
                     } else {
                         StatusTimeline(status: order.status)
                             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: order.status)
@@ -154,11 +154,11 @@ private struct StatusTimeline: View {
                 HStack(alignment: .top, spacing: Spacing.md) {
                     VStack(spacing: 0) {
                         PhIcon(icon(for: step), size: 24)
-                            .foregroundStyle(step <= status ? Color.brand : Color.secondary)
+                            .foregroundStyle(step < status || status == .delivered ? Color.success : (step == status ? Color.brand : Color.secondary))
                             .frame(width: 28, height: 28)
                         if step != OrderStatus.steps.last {
                             Rectangle()
-                                .fill(step < status ? Color.brand : Color(.separator))
+                                .fill(step < status ? Color.success : Color(.separator))
                                 .frame(width: 2, height: Spacing.lg)
                         }
                     }
@@ -247,7 +247,7 @@ private struct ReportIssueView: View {
 
                 if let errorMessage {
                     Label(errorMessage, ph: "exclamationmark.circle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.danger)
                 }
             }
             .navigationTitle("Reportar problema")

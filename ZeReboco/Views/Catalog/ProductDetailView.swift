@@ -24,8 +24,12 @@ struct ProductDetailView: View {
                     }
                     Text(product.name)
                         .font(.brand(.title2, .extraBold))
-                    Text("\(product.formattedPrice) por \(product.unit)")
-                        .font(.inter(.title3, .medium))
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                        PriceText(cents: product.priceCents, style: .title, weight: .bold)
+                        Text("por \(product.unit)")
+                            .font(.inter(.subheadline))
+                            .foregroundStyle(.secondary)
+                    }
                     if cart.quantity(of: product) > 0 {
                         Label("\(cart.quantity(of: product)) no carrinho", ph: "cart.fill")
                             .font(.inter(.subheadline, .semibold))

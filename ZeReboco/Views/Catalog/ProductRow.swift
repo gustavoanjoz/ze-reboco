@@ -11,7 +11,7 @@ struct ProductRow: View {
                 Text(product.name)
                     .font(.inter(.body))
                     .lineLimit(2)
-                Text(product.formattedPrice)
+                PriceText(cents: product.priceCents, style: .subheadline)
                     .font(.inter(.subheadline, .semibold))
             }
         }

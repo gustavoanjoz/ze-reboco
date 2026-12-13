@@ -12,61 +12,60 @@ struct WelcomeView: View {
     @State private var password = ""
     @State private var errorMessage: String?
     @State private var isWorking = false
-    @State private var isSigningUp = false
+    @State private var isSigningUp: Bool
     @State private var isForgotPassword = false
     @FocusState private var focused: Field?
 
     private enum Field { case identifier, password }
 
+    /// `startWithSignUp`: abre direto no cadastro (botão "Criar conta" da abertura).
+    init(startWithSignUp: Bool = false) {
+        _isSigningUp = State(initialValue: startWithSignUp)
+    }
+
     var body: some View {
         NavigationStack {
             BottomAnchoredScroll {
-                VStack(alignment: .leading, spacing: Spacing.lg) {
+                VStack(alignment: .leading, spacing: Spacing.md) {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        Text("Zé Reboco")
+                        Text("Que bom ver você")
                             .font(.brand(.largeTitle, .extraBold))
-                            .foregroundStyle(Color.brandText)
-                        Text("Material de construção na sua porta em minutos.")
-                            .font(.inter(.title3, .medium))
+                        Text("Entre com o e-mail ou o celular da sua conta.")
+                            .font(.inter(.subheadline))
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.top, Spacing.lg)
+                    .padding(.bottom, Spacing.sm)
 
-                    SocialLoginButtons()
+                    TextField("E-mail ou celular", text: $identifier)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused, equals: .identifier)
+                        .submitLabel(.next)
+                        .onSubmit { focused = .password }
+                        .mask(.emailOrPhone, $identifier)
+                        .fieldStyle()
+                    SecureField("Senha", text: $password)
+                        .textContentType(.password)
+                        .focused($focused, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(login)
+                        .fieldStyle()
 
-                    HStack {
-                        Rectangle().fill(Color(.separator)).frame(height: 1)
-                        Text("ou").font(.inter(.footnote)).foregroundStyle(.secondary)
-                        Rectangle().fill(Color(.separator)).frame(height: 1)
-                    }
-
-                    VStack(spacing: Spacing.sm) {
-                        TextField("E-mail ou celular", text: $identifier)
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focused, equals: .identifier)
-                            .submitLabel(.next)
-                            .onSubmit { focused = .password }
-                            .mask(.emailOrPhone, $identifier)
-                            .fieldStyle()
-                        SecureField("Senha", text: $password)
-                            .textContentType(.password)
-                            .focused($focused, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit(login)
-                            .fieldStyle()
-                    }
+                    Button("Esqueci minha senha") { isForgotPassword = true }
+                        .font(.inter(.subheadline, .semibold))
+                        .foregroundStyle(Color.brandText)
 
                     if let errorMessage {
                         Label(errorMessage, ph: "exclamationmark.circle")
                             .font(.inter(.subheadline))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.danger)
                     }
 
                     Button(action: login) {
                         Group {
-                            if isWorking { ProgressView() } else { Text("Entrar") }
+                            if isWorking { ProgressView() } else { Text("Continuar") }
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -74,23 +73,33 @@ struct WelcomeView: View {
                     .disabled(isWorking || identifier.isEmpty || password.isEmpty)
 
                     HStack {
-                        Button("Esqueci minha senha") { isForgotPassword = true }
-                        Spacer()
+                        Rectangle().fill(Color(.separator)).frame(height: 1)
+                        Text("ou").font(.inter(.footnote)).foregroundStyle(.secondary)
+                        Rectangle().fill(Color(.separator)).frame(height: 1)
+                    }
+
+                    SocialLoginButtons()
+
+                    HStack(spacing: Spacing.xs) {
+                        Text("Não tem conta?").foregroundStyle(.secondary)
                         Button("Criar conta") { isSigningUp = true }
-                            .font(.inter(.body, .semibold))
+                            .font(.inter(.subheadline, .semibold))
+                            .foregroundStyle(Color.brandText)
                     }
                     .font(.inter(.subheadline))
-                    .foregroundStyle(Color.brandText)
+                    .frame(maxWidth: .infinity)
 
                     Text("Teste: usuário admin, senha 123456.")
                         .font(.inter(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity)
                 }
                 .padding(Spacing.md)
             }
+            .background(Color.canvas)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Agora não") { dismiss() }
+                    Button("Fechar") { dismiss() }
                 }
             }
             .navigationDestination(isPresented: $isSigningUp) {
@@ -128,7 +137,7 @@ extension View {
         font(.inter(.body))
             .padding(.horizontal, Spacing.md)
             .frame(minHeight: 50)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: Radius.field))
     }
 }
 
