@@ -51,7 +51,7 @@ struct CheckoutView: View {
     private var quoteKey: QuoteKey {
         QuoteKey(items: cart.items.map { "\($0.product.id)x\($0.quantity)" },
                  addressID: account.selectedAddress?.id,
-                 canQuote: backend.isOnline && backend.isLoggedIn && catalog.storeID != nil)
+                 canQuote: backend.isOnline && backend.isLoggedIn && (cart.store?.id ?? catalog.storeID) != nil)
     }
 
     private var deliveryFeeCents: Int { quote?.deliveryFeeCents ?? cart.deliveryFeeCents }
@@ -60,7 +60,7 @@ struct CheckoutView: View {
     /// "Chega até": o do servidor ou, offline, o fim da faixa de prazo da loja a partir de agora.
     private var promisedAt: Date? {
         if backend.isOnline { return quote?.promisedDate }
-        return DeliveryTime.offlinePromise(eta: catalog.pricing.eta)
+        return DeliveryTime.offlinePromise(eta: cart.pricing.eta)
     }
 
     private var placeButtonTitle: String {
@@ -101,7 +101,7 @@ struct CheckoutView: View {
                         Label("Faltam \(Money.format(cents: cart.missingForMinimumCents)) para o pedido mínimo da loja.", ph: "exclamationmark.circle")
                             .foregroundStyle(Color.danger)
                     } else {
-                        Label("\(catalog.storeName) · entrega em \(catalog.pricing.eta)", ph: "clock")
+                        Label("\(cart.store?.name ?? catalog.storeName) · entrega em \(cart.pricing.eta)", ph: "clock")
                     }
                 }
 
@@ -223,7 +223,7 @@ struct CheckoutView: View {
             } else if quoteKey.canQuote && account.selectedAddress != nil && quoteError == nil {
                 LabeledContent("Calculando o prazo") { ProgressView() }
             } else {
-                Label("Entrega em \(catalog.pricing.eta)", ph: "clock")
+                Label("Entrega em \(cart.pricing.eta)", ph: "clock")
             }
             if let vehicle = quote?.deliveryVehicle {
                 Label(vehicle.title, ph: vehicle.symbol)
@@ -246,7 +246,7 @@ struct CheckoutView: View {
     private func refreshQuote() async {
         quoteError = nil
         guard quoteKey.canQuote, !cart.isEmpty, let address = account.selectedAddress,
-              let storeID = catalog.storeID, let client = backend.client else {
+              let storeID = cart.store?.id ?? catalog.storeID, let client = backend.client else {
             quote = nil
             return
         }
@@ -289,7 +289,7 @@ struct CheckoutView: View {
         Task {
             defer { isPlacing = false }
             do {
-                guard let storeID = catalog.storeID, let client = backend.client else {
+                guard let storeID = cart.store?.id ?? catalog.storeID, let client = backend.client else {
                     throw APIError.noStore
                 }
                 let remoteAddress = try await backend.ensureRemote(address)
@@ -302,7 +302,7 @@ struct CheckoutView: View {
                     changeForCents: changeForCents,
                     substitution: substitution,
                     storeID: storeID,
-                    storeName: catalog.storeName,
+                    storeName: cart.store?.name ?? catalog.storeName,
                     client: client
                 )
                 cart.clear()

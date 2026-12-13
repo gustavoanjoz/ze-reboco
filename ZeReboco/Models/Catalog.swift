@@ -24,6 +24,9 @@ struct Product: Identifiable, Hashable, Codable {
     var isFeatured: Bool = false
     /// URL completa da foto (produtos vindos da API).
     var imageURLString: String? = nil
+    /// Loja que vende (marketplace). nil = catálogo de teste.
+    var storeID: String? = nil
+    var storeName: String? = nil
 
     var formattedPrice: String { Money.format(cents: priceCents) }
 

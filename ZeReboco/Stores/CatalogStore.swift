@@ -21,10 +21,22 @@ final class CatalogStore {
 
     private(set) var source: Source = .sample
     private(set) var categories: [Category] = SampleData.categories
+    /// Todas as categorias da API (as da Início são só as que a loja próxima tem).
+    private(set) var allCategories: [Category] = SampleData.categories
     private(set) var products: [Product] = SampleData.products
     private(set) var storeName = SampleData.storeName
     private(set) var pricing = DeliveryPricing.sample
     private(set) var isLoading = false
+    /// Loja do catálogo da Início (a mais próxima que entrega no endereço).
+    private(set) var store: StoreInfo = .sample
+    /// Lojas já vistas (Início, lista, tela de loja), por id. Usado para saber de que loja é um produto.
+    private(set) var knownStores: [String: StoreInfo] = [StoreInfo.sample.id: .sample]
+    /// "Lojas perto de você": todas as lojas por distância, carregadas aos poucos (20 por vez).
+    private(set) var nearby: [StoreInfo] = [.sample]
+    private(set) var nearbyNextOffset: Int?
+    private(set) var isLoadingNearby = false
+    /// Ponto usado na última busca de lojas (endereço escolhido ou centro de SP).
+    private(set) var point: (lat: Double, lng: Double) = (-23.5505, -46.6333)
     private(set) var errorMessage: String?
 
     /// Nome curto da loja para cards (sem o aviso "(catálogo de teste)").
@@ -69,17 +81,68 @@ final class CatalogStore {
         }
     }
 
-    private static func fold(_ s: String) -> String {
+    static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
     }
 
     func useSample() {
         source = .sample
         categories = SampleData.categories
-        products = SampleData.products
+        allCategories = SampleData.categories
+        products = SampleData.products.map { var p = $0; p.storeID = StoreInfo.sample.id; p.storeName = StoreInfo.sample.name; return p }
         storeName = SampleData.storeName
         pricing = .sample
+        store = .sample
+        knownStores = [StoreInfo.sample.id: .sample]
+        nearby = [.sample]
+        nearbyNextOffset = nil
         errorMessage = nil
+    }
+
+    /// A loja de um produto (a da Início quando o produto não diz).
+    func storeInfo(for product: Product) -> StoreInfo {
+        product.storeID.flatMap { knownStores[$0] } ?? store
+    }
+
+    func remember(_ stores: [StoreInfo]) {
+        for s in stores { knownStores[s.id] = s }
+    }
+
+    /// Converte um produto da API para o modelo do app, marcando a loja.
+    func product(from p: APIProduct, store: StoreInfo, client: APIClient) -> Product {
+        let symbol = allCategories.first { $0.id == p.categoryId }?.symbol ?? "shippingbox.fill"
+        return Product(id: p.id, name: p.name, detail: p.description ?? "", unit: p.unit, priceCents: p.priceCents,
+                       categoryID: p.categoryId, symbol: symbol,
+                       imageURLString: p.imageUrl ?? p.imageKey.map { client.url("img/\($0)").absoluteString },
+                       storeID: store.id, storeName: store.name)
+    }
+
+    /// Recomeça a lista "Lojas perto de você" a partir do ponto atual.
+    func resetNearby(_ client: APIClient) async {
+        nearby = []
+        nearbyNextOffset = 0
+        await loadMoreNearby(client)
+    }
+
+    /// Próxima página de lojas (chamado quando a pessoa chega ao fim da lista).
+    func loadMoreNearby(_ client: APIClient) async {
+        guard let offset = nearbyNextOffset, !isLoadingNearby else { return }
+        isLoadingNearby = true
+        defer { isLoadingNearby = false }
+        do {
+            let page: StoresResponse = try await client.send("GET", "v1/stores", query: [
+                URLQueryItem(name: "lat", value: "\(point.lat)"), URLQueryItem(name: "lng", value: "\(point.lng)"),
+                URLQueryItem(name: "scope", value: "all"), URLQueryItem(name: "offset", value: "\(offset)"),
+                URLQueryItem(name: "limit", value: "20"),
+            ])
+            let stores = page.stores.map(StoreInfo.init(api:))
+            remember(stores)
+            let seen = Set(nearby.map(\.id))
+            nearby += stores.filter { !seen.contains($0.id) }
+            nearbyNextOffset = page.nextOffset
+        } catch {
+            nearbyNextOffset = nil
+        }
     }
 
     /// Carrega da API a loja mais próxima que entrega no endereço, com suas categorias e produtos.
@@ -89,14 +152,16 @@ final class CatalogStore {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            var lat = -23.5505, lng = -46.6333
+            var lat = -23.5505, lng = -46.6333 // SUPOSIÇÃO: centro de SP sem endereço
             if let address, let located = try? await BackendStore.geocoded(address),
                let la = located.lat, let ln = located.lng {
                 lat = la; lng = ln
             }
+            point = (lat, lng)
             let stores: StoresResponse = try await client.send(
                 "GET", "v1/stores", query: [URLQueryItem(name: "lat", value: "\(lat)"), URLQueryItem(name: "lng", value: "\(lng)")])
-            guard let store = stores.stores.first else { throw APIError.noStore }
+            guard let apiStore = stores.stores.first else { throw APIError.noStore }
+            let store = StoreInfo(api: apiStore)
 
             let cats: CategoriesResponse = try await client.send("GET", "v1/categories")
             var apiProducts: [APIProduct] = []
@@ -108,18 +173,13 @@ final class CatalogStore {
                 offset = page.nextOffset
             }
 
-            let icons = Dictionary(uniqueKeysWithValues: cats.categories.map { ($0.id, Self.filledSymbol($0.icon)) })
-            categories = cats.categories
-                .filter { c in apiProducts.contains { $0.categoryId == c.id } }
-                .map { Category(id: $0.id, name: $0.name, symbol: Self.filledSymbol($0.icon)) }
-            products = apiProducts.map { p in
-                Product(id: p.id, name: p.name, detail: p.description ?? "", unit: p.unit, priceCents: p.priceCents,
-                        categoryID: p.categoryId, symbol: icons[p.categoryId] ?? "shippingbox.fill",
-                        imageURLString: p.imageKey.map { client.url("img/\($0)").absoluteString })
-            }
+            allCategories = cats.categories.map { Category(id: $0.id, name: $0.name, symbol: Self.filledSymbol($0.icon)) }
+            categories = allCategories.filter { c in apiProducts.contains { $0.categoryId == c.id } }
+            products = apiProducts.map { product(from: $0, store: store, client: client) }
             storeName = store.name
-            pricing = DeliveryPricing(feeCents: store.deliveryFeeCents, freeFromCents: nil,
-                                      minOrderCents: store.minOrderCents, eta: "\(store.etaMinutes) min")
+            pricing = store.pricing
+            self.store = store
+            remember([store])
             source = .api(storeID: store.id)
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar o catálogo."

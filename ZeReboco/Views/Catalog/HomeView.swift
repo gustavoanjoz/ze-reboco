@@ -7,6 +7,7 @@ struct HomeView: View {
     @Environment(AccountStore.self) private var account
     @Environment(AppRouter.self) private var router
     @Environment(OrderStore.self) private var orders
+    @Environment(BackendStore.self) private var backend
     @State private var isChoosingAddress = false
     @State private var isShowingAccount = false
     @State private var pullDistance: CGFloat = 0
@@ -41,6 +42,7 @@ struct HomeView: View {
                     projectsSection
                     featuredSection
                     cheapSection
+                    nearbyStoresSection
                 }
                 .padding(.bottom)
             }
@@ -77,6 +79,7 @@ struct HomeView: View {
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
             .navigationDestination(for: AllCategoriesRoute.self) { _ in AllCategoriesView() }
             .navigationDestination(isPresented: $isShowingAccount) { AccountView() }
+            .navigationDestination(for: StoreInfo.self) { StoreView(store: $0) }
         }
     }
 
@@ -285,6 +288,31 @@ struct HomeView: View {
         productCarousel("Destaques", products: catalog.featured)
     }
 
+    /// Última seção, quase infinita: todas as lojas por distância, 20 de cada vez, carregando ao rolar.
+    private var nearbyStoresSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text("Lojas perto de você")
+                .font(.brand(.title3))
+                .accessibilityAddTraits(.isHeader)
+            LazyVStack(spacing: 0) {
+                ForEach(catalog.nearby) { store in
+                    NavigationLink(value: store) { StoreRow(store: store) }
+                        .buttonStyle(.plain)
+                        .onAppear {
+                            if store.id == catalog.nearby.last?.id, let client = backend.client {
+                                Task { await catalog.loadMoreNearby(client) }
+                            }
+                        }
+                    if store.id != catalog.nearby.last?.id { Divider().padding(.leading, 68) }
+                }
+                if catalog.isLoadingNearby {
+                    ProgressView().padding(Spacing.md)
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.md)
+    }
+
     /// Itens baratos para completar o pedido (e chegar ao frete grátis).
     @ViewBuilder
     private var cheapSection: some View {
@@ -336,7 +364,7 @@ struct HomeProject: Identifiable {
 }
 
 #Preview {
-    HomeView().environment(SnackbarCenter()).environment(OrderStore(persists: false)).environment(CartStore(persists: false)).environment(CatalogStore()).environment(AccountStore()).environment(AppRouter())
+    HomeView().environment(BackendStore()).environment(SnackbarCenter()).environment(OrderStore(persists: false)).environment(CartStore(persists: false)).environment(CatalogStore()).environment(AccountStore()).environment(AppRouter())
 }
 
 /// Banner laranja grande do topo da Início: laranja cheio em cima, que vai se apagando até

@@ -81,18 +81,17 @@ struct RootView: View {
     }
 
     private func reloadCatalog() async {
-        let previousStore = catalog.storeID
         if let client = backend.client {
             await catalog.loadFromAPI(client, near: account.selectedAddress)
+            await catalog.resetNearby(client)
         } else {
             catalog.useSample()
         }
-        cart.pricing = catalog.pricing
-        // Itens de outra loja (ou do catálogo de teste) não podem ir para o pedido.
-        if catalog.storeID != previousStore {
-            let ids = Set(catalog.products.map(\.id))
-            if cart.items.contains(where: { !ids.contains($0.product.id) }) { cart.clear() }
-        }
+        cart.defaultPricing = catalog.pricing
+        // Marketplace: o carrinho guarda a loja dele e sobrevive à troca de endereço.
+        // Só não dá para misturar catálogo de teste com servidor de verdade.
+        let cartIsSample = cart.store.map(\.isSample) ?? (catalog.storeID == nil)
+        if !cart.isEmpty && cartIsSample != (catalog.storeID == nil) { cart.clear() }
     }
 }
 

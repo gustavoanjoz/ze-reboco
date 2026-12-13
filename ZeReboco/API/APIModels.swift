@@ -5,7 +5,7 @@ import Foundation
 struct CategoriesResponse: Decodable { let categories: [APICategory] }
 struct APICategory: Decodable { let id: String; let name: String; let icon: String }
 
-struct StoresResponse: Decodable { let stores: [APIStore] }
+struct StoresResponse: Decodable { let stores: [APIStore]; let nextOffset: Int? }
 struct APIStore: Decodable {
     let id: String
     let name: String
@@ -14,6 +14,12 @@ struct APIStore: Decodable {
     let etaMinutes: Int
     let isOpen: Bool
     let distanceKm: Double?
+    // Campos da lista de lojas (marketplace). Opcionais para aceitar versões antigas da API.
+    let district: String?
+    let city: String?
+    let deliversHere: Bool?
+    let freeDeliveryOverCents: Int?
+    let brandColor: String?
 }
 
 struct ProductsResponse: Decodable {
@@ -30,6 +36,8 @@ struct APIProduct: Decodable {
     let priceCents: Int
     let stockQty: Int?
     let imageKey: String?
+    /// Foto por URL completa (ex.: CDN da loja), enquanto não há R2.
+    let imageUrl: String?
 }
 
 struct EmailStartBody: Encodable { let email: String }

@@ -15,10 +15,11 @@ struct ProductCard: View {
                 .multilineTextAlignment(.leading)
             PriceText(cents: product.priceCents, style: .body)
                 .foregroundStyle(.primary)
-            // Loja que vende (marketplace). Por enquanto todos os produtos vêm da loja do catálogo atual.
+            // Loja que vende (marketplace).
+            let store = catalog.storeInfo(for: product)
             HStack(spacing: Spacing.xs) {
-                StoreAvatar(name: catalog.storeDisplayName, size: 18)
-                Text(catalog.storeDisplayName)
+                StoreAvatar(name: store.name, colorHex: store.brandColorHex, size: 18)
+                Text(store.name)
                     .font(.inter(.caption2, .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

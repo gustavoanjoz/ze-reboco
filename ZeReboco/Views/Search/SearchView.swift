@@ -17,6 +17,7 @@ struct SearchView: View {
                 .autocorrectionDisabled()
                 .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
                 .navigationDestination(for: Category.self) { CategoryView(category: $0) }
+                .navigationDestination(for: StoreInfo.self) { StoreView(store: $0) }
         }
     }
 }

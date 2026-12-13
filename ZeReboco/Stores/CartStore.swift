@@ -14,6 +14,7 @@ struct CartItem: Identifiable, Hashable, Codable {
 final class CartStore {
     static let maxQuantityPerItem = 99
     private static let storageKey = "cart.items"
+    private static let storeKey = "cart.store"
 
     private(set) var items: [CartItem] {
         didSet { if persists { Persistence.save(items, key: Self.storageKey) } }
@@ -21,13 +22,22 @@ final class CartStore {
 
     private let persists: Bool
 
-    /// Taxas da loja atual (atualizadas pelo catálogo).
-    var pricing = DeliveryPricing.sample
+    /// Loja do carrinho (marketplace: um carrinho é sempre de uma loja só).
+    private(set) var store: StoreInfo? {
+        didSet { if persists { Persistence.save(store, key: Self.storeKey) } }
+    }
+
+    /// Taxas da loja da Início, usadas quando o carrinho ainda não tem loja.
+    var defaultPricing = DeliveryPricing.sample
+
+    /// Taxas da loja do carrinho.
+    var pricing: DeliveryPricing { store?.pricing ?? defaultPricing }
 
     /// - Parameter persists: `false` em previews, para não mexer nos dados salvos.
     init(persists: Bool = true) {
         self.persists = persists
         items = persists ? (Persistence.load([CartItem].self, key: Self.storageKey) ?? []) : []
+        store = persists ? Persistence.load(StoreInfo.self, key: Self.storeKey) : nil
     }
 
     var count: Int { items.reduce(0) { $0 + $1.quantity } }
@@ -55,7 +65,16 @@ final class CartStore {
         items.first { $0.product.id == product.id }?.quantity ?? 0
     }
 
-    func add(_ product: Product, quantity: Int = 1) {
+    /// true quando o carrinho já tem itens de outra loja (é preciso começar um carrinho novo).
+    func conflicts(with other: StoreInfo) -> Bool {
+        guard !isEmpty, let store else { return false }
+        return store.id != other.id
+    }
+
+    /// Adiciona um produto da loja `from`. Se o carrinho tinha itens de outra loja, chame
+    /// `clear()` antes (depois de perguntar à pessoa).
+    func add(_ product: Product, quantity: Int = 1, from source: StoreInfo? = nil) {
+        if let source, isEmpty || store == nil { store = source }
         setQuantity(self.quantity(of: product) + quantity, for: product)
     }
 
@@ -64,6 +83,7 @@ final class CartStore {
         if let index = items.firstIndex(where: { $0.product.id == product.id }) {
             if quantity <= 0 {
                 items.remove(at: index)
+                if items.isEmpty { store = nil }
             } else {
                 items[index].quantity = quantity
             }
@@ -74,9 +94,11 @@ final class CartStore {
 
     func remove(atOffsets offsets: IndexSet) {
         items.remove(atOffsets: offsets)
+        if items.isEmpty { store = nil }
     }
 
     func clear() {
         items.removeAll()
+        store = nil
     }
 }

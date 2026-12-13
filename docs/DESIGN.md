@@ -79,3 +79,9 @@ Valem para toda tela nova:
 - **Snack bar** (`SnackbarCenter`, `snackbar.show(texto, tone:)`) para avisos curtos: verde sucesso, vermelho erro, com ação opcional ("Ver carrinho").
 - **Busca em listas grandes**: toda lista longa tem campo de busca (ex.: dentro de uma categoria).
 - **Servidor**: opções prontas para tocar e botão Conectar embaixo; "Outro endereço" só para testes.
+
+## Marketplace (13/12/2026, decisão do Gustavo)
+- Várias lojas; **um carrinho é de uma loja só**. Ao adicionar de outra loja, o app pergunta "Começar um carrinho novo?" (limpar e adicionar, ou manter).
+- **Lojas perto de você**: última seção da Início, todas as lojas por distância (`GET /v1/stores?scope=all`), 20 por vez, carregando ao chegar no fim. Linha: avatar na cor da loja, nome, bairro · distância, prazo · taxa (ou "Fechada agora"/"Não entrega no seu endereço").
+- **Tela de loja** (`StoreView`): capa com gradiente na cor da loja, avatar, prazo, taxa e mínimo, busca e filtros de categoria; produtos carregados aos poucos (30 por página).
+- Card e detalhe do produto mostram a loja que vende; no detalhe, tocar na loja abre a tela dela.
