@@ -26,7 +26,8 @@ Rotas autenticadas pedem `Authorization: Bearer <token>`.
 | `POST /v1/auth/email/verify` `{email, code}` | não | Devolve `{token, expires_at}` (30 dias) |
 | `POST /v1/auth/apple` | não | 501 até haver Apple Developer Program |
 | `POST /v1/auth/logout` | sim | Encerra a sessão |
-| `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil |
+| `GET /v1/me` · `PATCH /v1/me` `{name?, phone?}` | sim | Perfil; `GET` traz `has_avatar` e `avatar_updated_at` |
+| `PUT /v1/me/avatar` (corpo = JPEG ou PNG, até 200 KB) · `GET` · `DELETE` | sim | Foto de perfil, guardada no D1. `PUT` responde `{avatar_updated_at}`; `GET` devolve a imagem ou 404 |
 | `GET/POST /v1/me/addresses` · `DELETE /v1/me/addresses/:id` | sim | Endereços (com `lat`, `lng`) |
 | `GET /v1/categories` | não | Categorias (`icon` = SF Symbol) |
 | `GET /v1/stores?lat=&lng=` | não | Lojas que entregam no ponto, com `distance_km`, `delivers_here` e `eta_minutes` (moto, calculado) |

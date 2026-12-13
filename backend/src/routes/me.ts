@@ -5,7 +5,54 @@ import { newId } from '../util';
 
 export const meRoutes = new Hono<AppEnv>();
 
-meRoutes.get('/', (c) => c.json({ user: c.var.user }));
+async function avatarInfo(db: D1Database, userId: string) {
+  const row = await db.prepare('SELECT updated_at FROM user_avatars WHERE user_id = ?').bind(userId).first<{ updated_at: string }>();
+  return { has_avatar: !!row, avatar_updated_at: row?.updated_at ?? null };
+}
+
+meRoutes.get('/', async (c) => c.json({ user: { ...c.var.user, ...(await avatarInfo(c.env.DB, c.var.user.id)) } }));
+
+const MAX_AVATAR_BYTES = 200_000;
+
+/** Foto de perfil: corpo binário JPEG ou PNG, até 200 KB. Guardada no D1 enquanto não há R2. */
+meRoutes.put('/avatar', async (c) => {
+  const type = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
+  if (!['image/jpeg', 'image/png'].includes(type)) throw new HTTPException(415, { message: 'unsupported_image' });
+  const declared = Number(c.req.header('Content-Length') ?? 0);
+  if (declared > MAX_AVATAR_BYTES) throw new HTTPException(413, { message: 'image_too_large' });
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (!bytes.length) throw new HTTPException(400, { message: 'empty_image' });
+  if (bytes.length > MAX_AVATAR_BYTES) throw new HTTPException(413, { message: 'image_too_large' });
+  // Confere a assinatura do arquivo, não só o cabeçalho.
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  if ((type === 'image/jpeg' && !isJpeg) || (type === 'image/png' && !isPng)) throw new HTTPException(415, { message: 'unsupported_image' });
+
+  const at = new Date().toISOString();
+  await c.env.DB.prepare(
+    `INSERT INTO user_avatars (user_id, content_type, data, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET content_type = excluded.content_type, data = excluded.data, updated_at = excluded.updated_at`,
+  )
+    .bind(c.var.user.id, type, bytes.buffer, at)
+    .run();
+  return c.json({ avatar_updated_at: at });
+});
+
+meRoutes.get('/avatar', async (c) => {
+  const row = await c.env.DB.prepare('SELECT content_type, data, updated_at FROM user_avatars WHERE user_id = ?')
+    .bind(c.var.user.id)
+    .first<{ content_type: string; data: number[] | ArrayBuffer; updated_at: string }>();
+  if (!row) throw new HTTPException(404, { message: 'no_avatar' });
+  const body = row.data instanceof ArrayBuffer ? new Uint8Array(row.data) : new Uint8Array(row.data);
+  return new Response(body, {
+    headers: { 'Content-Type': row.content_type, 'Cache-Control': 'private, max-age=0, must-revalidate', 'Last-Modified': new Date(row.updated_at).toUTCString() },
+  });
+});
+
+meRoutes.delete('/avatar', async (c) => {
+  await c.env.DB.prepare('DELETE FROM user_avatars WHERE user_id = ?').bind(c.var.user.id).run();
+  return c.body(null, 204);
+});
 
 meRoutes.patch('/', async (c) => {
   const body = await c.req.json<{ name?: string; phone?: string }>();
