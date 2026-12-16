@@ -152,3 +152,24 @@ extension OrderBody.Item: Equatable {}
 struct ReviewBody: Encodable { let rating: Int; let comment: String? }
 /// POST /v1/orders/:id/issues
 struct IssueBody: Encodable { let kind: String; let productId: String?; let description: String? }
+
+/// GET /v1/orders: últimos 30 pedidos da conta (usado para conferir se um pedido chegou).
+struct OrdersListResponse: Decodable { let orders: [APIOrderSummary] }
+struct APIOrderSummary: Decodable {
+    let id: String
+    let storeId: String
+    let status: String
+    let createdAt: String
+}
+
+/// GET /v1/orders/:id com o que o app precisa para montar o pedido recuperado.
+struct OrderDetailResponse: Decodable { let order: APIOrderDetail }
+struct APIOrderDetail: Decodable {
+    let id: String
+    let status: String
+    let deliveryFeeCents: Int?
+    let promisedAt: String?
+    let vehicle: String?
+    let items: [Item]
+    struct Item: Decodable { let productId: String; let qty: Int }
+}

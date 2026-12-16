@@ -7,6 +7,7 @@ struct CheckoutView: View {
     @Environment(AccountStore.self) private var account
     @Environment(BackendStore.self) private var backend
     @Environment(CatalogStore.self) private var catalog
+    @Environment(NetworkMonitor.self) private var network
     @Environment(\.dismiss) private var dismiss
 
     /// Chamado com o pedido criado, para o carrinho levar ao acompanhamento.
@@ -15,6 +16,9 @@ struct CheckoutView: View {
     @State private var notes = ""
     @State private var isAddingAddress = false
     @State private var isPlacing = false
+    /// A internet caiu ao enviar e nem deu para conferir: o botão vira "Conferir pedido"
+    /// (nunca reenvia às cegas, para não criar pedido duplicado).
+    @State private var pendingCheck: OrderStore.PendingOrderCheck?
     @State private var errorMessage: String?
     @State private var payment: PaymentMethod = .pix
     @State private var needsChange = false
@@ -40,6 +44,7 @@ struct CheckoutView: View {
             && cart.missingForMinimumCents == 0 && !(backend.isOnline && !backend.isLoggedIn)
             && !(payment == .cash && needsChange && changeForCents == nil)
             && (quote?.problems.isEmpty ?? true)
+            && !(backend.isOnline && !network.isOnline)
     }
 
     /// Muda quando algo que altera a cotação muda: itens, endereço ou login.
@@ -64,6 +69,8 @@ struct CheckoutView: View {
     }
 
     private var placeButtonTitle: String {
+        if backend.isOnline && !network.isOnline { return "Sem internet para pedir" }
+        if pendingCheck != nil { return "Conferir pedido" }
         if let promisedAt {
             return "Pedir · chega até \(DeliveryTime.clock(promisedAt)) · \(Money.format(cents: totalCents))"
         }
@@ -284,8 +291,16 @@ struct CheckoutView: View {
     }
 
     /// Pedido de verdade na API: garante o endereço no servidor e cria o pedido.
+    /// Se a internet cair no meio, o OrderStore confere no servidor se o pedido chegou;
+    /// se nem isso der, guarda `pendingCheck` e o próximo toque só confere.
     private func placeRemoteOrder(address: Address) {
+        if let pendingCheck {
+            verifyPendingOrder(pendingCheck, address: address)
+            return
+        }
         isPlacing = true
+        let startedAt = Date()
+        let items = cart.items
         Task {
             defer { isPlacing = false }
             do {
@@ -308,6 +323,39 @@ struct CheckoutView: View {
                 cart.clear()
                 dismiss()
                 onPlaced(order)
+            } catch is OrderStore.OrderCheckError {
+                pendingCheck = .init(storeID: cart.store?.id ?? catalog.storeID ?? "", items: items, startedAt: startedAt)
+                errorMessage = OrderStore.OrderCheckError.uncertain.errorDescription
+            } catch let error as APIError where error.isConnectivity {
+                // Conferido no servidor: o pedido não foi criado.
+                errorMessage = "\(error.errorDescription ?? "") Seu pedido não foi feito, pode tentar de novo."
+            } catch {
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? "Tente de novo em instantes."
+            }
+        }
+    }
+
+    /// "Conferir pedido": procura no servidor o pedido que pode ter sido criado sem resposta.
+    private func verifyPendingOrder(_ check: OrderStore.PendingOrderCheck, address: Address) {
+        guard let client = backend.client else { return }
+        isPlacing = true
+        Task {
+            defer { isPlacing = false }
+            do {
+                if let found = try await orders.findPlaced(check, client: client) {
+                    let order = orders.adopt(
+                        found, items: check.items, address: account.selectedAddress ?? address,
+                        notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), payment: payment,
+                        changeForCents: changeForCents, substitution: substitution,
+                        storeName: cart.store?.name ?? catalog.storeName, client: client)
+                    pendingCheck = nil
+                    cart.clear()
+                    dismiss()
+                    onPlaced(order)
+                } else {
+                    pendingCheck = nil
+                    errorMessage = "Conferimos: o pedido não chegou à loja. Pode pedir de novo."
+                }
             } catch {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? "Tente de novo em instantes."
             }
@@ -322,6 +370,7 @@ struct CheckoutView: View {
         .environment(AccountStore())
         .environment(BackendStore())
         .environment(CatalogStore())
+        .environment(NetworkMonitor.preview(online: true))
         .tint(.brand)
 }
 

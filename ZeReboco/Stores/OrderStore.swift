@@ -76,6 +76,26 @@ final class OrderStore {
 
     // MARK: Pedidos no servidor (lote 7)
 
+    /// O que o app lembra de um pedido que pode ter sido criado sem a resposta chegar.
+    struct PendingOrderCheck: Equatable {
+        let storeID: String
+        let items: [CartItem]
+        let startedAt: Date
+
+        /// Produto → quantidade, para comparar com o pedido do servidor.
+        var signature: [String: Int] {
+            Dictionary(items.map { ($0.product.id, $0.quantity) }, uniquingKeysWith: +)
+        }
+    }
+
+    enum OrderCheckError: LocalizedError {
+        case uncertain
+
+        var errorDescription: String? {
+            "A internet caiu e não sabemos se o pedido chegou à loja. Quando a conexão voltar, toque em \"Conferir pedido\" antes de pedir de novo."
+        }
+    }
+
     private var liveTasks: [UUID: URLSessionWebSocketTask] = [:]
 
     /// Cria o pedido na API (POST /v1/orders) e passa a acompanhar o status ao vivo.
@@ -87,7 +107,30 @@ final class OrderStore {
                              items: items.map { .init(productId: $0.product.id, qty: $0.quantity) },
                              changeForCents: changeForCents, notes: notes.isEmpty ? nil : notes,
                              substitutionPolicy: substitution.rawValue)
-        let created: OrderCreatedResponse = try await client.send("POST", "v1/orders", body: body)
+        let startedAt = Date()
+        let created: OrderCreatedResponse
+        do {
+            created = try await client.send("POST", "v1/orders", body: body)
+        } catch let error as APIError where error.isConnectivity {
+            // A internet caiu depois de enviar: o pedido pode ter sido criado sem a resposta chegar.
+            // Confere no servidor antes de deixar pedir de novo (evita pedido duplicado).
+            let check = PendingOrderCheck(storeID: storeID, items: items, startedAt: startedAt)
+            if let found = try await findPlaced(check, client: client) {
+                return adopt(found, items: items, address: address, notes: notes, payment: payment,
+                             changeForCents: changeForCents, substitution: substitution, storeName: storeName, client: client)
+            }
+            throw error
+        }
+        return adopt(.init(id: created.id, status: created.status, deliveryFeeCents: created.deliveryFeeCents,
+                           promisedAt: created.promisedAt, vehicle: created.vehicle, items: []),
+                     items: items, address: address, notes: notes, payment: payment,
+                     changeForCents: changeForCents, substitution: substitution, storeName: storeName, client: client)
+    }
+
+    /// Guarda o pedido criado no servidor e passa a acompanhar o status ao vivo.
+    func adopt(_ remote: APIOrderDetail, items: [CartItem], address: Address, notes: String, payment: PaymentMethod,
+               changeForCents: Int?, substitution: SubstitutionPolicy, storeName: String, client: APIClient) -> Order {
+        if let existing = orders.first(where: { $0.remoteID == remote.id }) { return existing }
         var order = Order(
             id: UUID(),
             number: nextNumber,
@@ -97,18 +140,49 @@ final class OrderStore {
             notes: notes,
             payment: payment,
             changeForCents: changeForCents,
-            deliveryFeeCents: created.deliveryFeeCents,
-            status: OrderStatus(apiValue: created.status) ?? .received,
-            remoteID: created.id,
+            deliveryFeeCents: remote.deliveryFeeCents ?? 0,
+            status: OrderStatus(apiValue: remote.status) ?? .received,
+            remoteID: remote.id,
             storeName: storeName
         )
-        order.promisedAt = DeliveryTime.parse(created.promisedAt)
-        order.vehicle = created.vehicle.flatMap(DeliveryVehicle.init(rawValue:))
+        order.promisedAt = DeliveryTime.parse(remote.promisedAt)
+        order.vehicle = remote.vehicle.flatMap(DeliveryVehicle.init(rawValue:))
         order.substitution = substitution
         nextNumber += 1
         orders.insert(order, at: 0)
         connectLive(order, client: client)
         return order
+    }
+
+    /// Procura, nos pedidos recentes da conta, um pedido desta loja com os mesmos itens, criado
+    /// depois que a pessoa tocou em "Fazer pedido". nil = o pedido não foi criado (pode pedir de novo).
+    /// Se nem a conferência conseguir falar com o servidor, lança `OrderCheckError.uncertain`.
+    func findPlaced(_ check: PendingOrderCheck, client: APIClient) async throws -> APIOrderDetail? {
+        let list: OrdersListResponse
+        do {
+            list = try await client.send("GET", "v1/orders")
+        } catch let error as APIError where error.isConnectivity {
+            throw OrderCheckError.uncertain
+        }
+        let known = Set(orders.compactMap(\.remoteID))
+        // Folga de 10 min para o relógio do iPhone diferente do servidor.
+        let earliest = check.startedAt.addingTimeInterval(-600)
+        let candidates = list.orders.filter { summary in
+            summary.storeId == check.storeID && !known.contains(summary.id)
+                && summary.status != "canceled" && summary.status != "rejected"
+                && (DeliveryTime.parse(summary.createdAt).map { $0 >= earliest } ?? true)
+        }
+        let wanted = check.signature
+        for summary in candidates.prefix(3) {
+            do {
+                let detail: OrderDetailResponse = try await client.send("GET", "v1/orders/\(summary.id)")
+                let signature = Dictionary(detail.order.items.map { ($0.productId, $0.qty) }, uniquingKeysWith: +)
+                if signature == wanted { return detail.order }
+            } catch let error as APIError where error.isConnectivity {
+                throw OrderCheckError.uncertain
+            }
+        }
+        return nil
     }
 
     /// Ao abrir o app: atualiza o status dos pedidos do servidor e reconecta o acompanhamento ao vivo.

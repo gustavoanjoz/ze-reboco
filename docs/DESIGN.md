@@ -134,3 +134,10 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - Spinner pequeno só para "carregando mais" no fim de lista ou dentro de botão.
 - Toda tela vazia diz o que aconteceu e o que fazer: carrinho vazio e nenhum pedido têm "Ver produtos"; categoria sem produto diz o nome da loja; sem lojas perto oferece "Trocar endereço".
 - Carrossel da Início não troca sozinho com "Reduzir movimento" ou Modo de Pouca Energia.
+
+## Pedido seguro em internet ruim (lote pedido seguro, 2026-12-16)
+
+- Sem internet, o botão do checkout fica desligado com "Sem internet para pedir". Durante o envio, desligado com spinner (sem toque duplo).
+- POST /v1/orders nunca é repetido sozinho. Se a conexão cair no envio, o app confere em GET /v1/orders se há pedido novo da mesma loja com os mesmos itens (produto e quantidade): achou, segue como pedido feito; não achou, avisa que o pedido não foi feito e pode tentar de novo.
+- Se nem a conferência funcionar, o botão vira "Conferir pedido" e o próximo toque só confere (nunca reenvia às cegas).
+- Ideal no futuro (backend): chave de idempotência no POST /v1/orders.
