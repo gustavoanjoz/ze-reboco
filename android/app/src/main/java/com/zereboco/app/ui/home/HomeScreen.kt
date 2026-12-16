@@ -66,12 +66,12 @@ import com.zereboco.app.core.model.Store
 import com.zereboco.app.core.network.toAppError
 import com.zereboco.app.designsystem.component.CategoryTile
 import com.zereboco.app.designsystem.component.ErrorMessage
-import com.zereboco.app.designsystem.component.InitialsAvatar
 import com.zereboco.app.designsystem.component.LightStatusBarIcons
 import com.zereboco.app.designsystem.component.PagingFooter
 import com.zereboco.app.designsystem.component.SectionTitle
 import com.zereboco.app.designsystem.component.StaleDataNotice
 import com.zereboco.app.designsystem.component.StatusMessage
+import com.zereboco.app.designsystem.component.UserAvatar
 import com.zereboco.app.designsystem.icon.ZeIcon
 import com.zereboco.app.designsystem.icon.ZeIcons
 import com.zereboco.app.designsystem.theme.Bricolage
@@ -82,6 +82,7 @@ import com.zereboco.app.ui.catalog.ProductCard
 import com.zereboco.app.ui.catalog.StoreRow
 import com.zereboco.app.ui.catalog.StoreRowSkeleton
 import com.zereboco.app.ui.shell.LocalConnectivity
+import java.io.File
 
 /**
  * Aba Início: topo laranja (ZB · endereço · conta), categorias 2x5 com "Todas" por último e
@@ -102,6 +103,7 @@ fun HomeScreen(
     LightStatusBarIcons()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val userInitials by viewModel.userInitials.collectAsStateWithLifecycle()
+    val userPhoto by viewModel.userPhoto.collectAsStateWithLifecycle()
     val address by viewModel.address.collectAsStateWithLifecycle()
     val stores = viewModel.stores.collectAsLazyPagingItems()
     val connectivity = LocalConnectivity.current
@@ -139,7 +141,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + Spacing.lg),
         ) {
-            item(key = "topo", contentType = "topo") { HomeHeader(address = address, userInitials = userInitials, onOpenAccount = onOpenAccount, onOpenAddresses = onOpenAddresses) }
+            item(key = "topo", contentType = "topo") { HomeHeader(address = address, userInitials = userInitials, userPhoto = userPhoto, onOpenAccount = onOpenAccount, onOpenAddresses = onOpenAddresses) }
             item(key = "categorias", contentType = "categorias") {
                 CategoryGrid(
                     categories = categories,
@@ -245,7 +247,7 @@ private fun LazyListScope.storesSection(stores: LazyPagingItems<Store>, onOpenSt
 
 /** Topo laranja da marca que se apaga até a cor do fundo. */
 @Composable
-private fun HomeHeader(address: Address?, userInitials: String?, onOpenAccount: () -> Unit, onOpenAddresses: () -> Unit) {
+private fun HomeHeader(address: Address?, userInitials: String?, userPhoto: File?, onOpenAccount: () -> Unit, onOpenAddresses: () -> Unit) {
     val colors = ZeTheme.colors
     val canvas = MaterialTheme.colorScheme.surface
     val pill = Color.White.copy(alpha = 0.2f)
@@ -311,8 +313,9 @@ private fun HomeHeader(address: Address?, userInitials: String?, onOpenAccount: 
                         ZeIcon(ZeIcons.CaretDown, contentDescription = null, size = 14.dp, tint = Color.White)
                     }
                 }
-                InitialsAvatar(
+                UserAvatar(
                     initials = userInitials.orEmpty(),
+                    photo = userPhoto,
                     size = MinTouch,
                     onBrand = true,
                     modifier = Modifier

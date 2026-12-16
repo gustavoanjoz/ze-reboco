@@ -12,6 +12,8 @@ data class User(
     val phone: String? = null,
     val role: String? = null,
     val hasPassword: Boolean = false,
+    /** Versão da foto de perfil no servidor (null = sem foto). */
+    val avatarUpdatedAt: String? = null,
 ) {
     val isMerchant: Boolean get() = role == "merchant" || role == "admin"
 

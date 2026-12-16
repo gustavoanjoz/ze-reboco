@@ -140,10 +140,16 @@ kotlinx.serialization. minSdk 24, targetSdk 36.
 5. **Endereço** (PR 44): CEP (ViaCEP), localização do aparelho, mapa (OpenStreetMap); Início usa o endereço.
 6. **Checkout e pedidos** (PR 45): cotação do servidor, pagamento na entrega, substituição, envio
    seguro, lista e detalhe guardados no aparelho, acompanhamento ao vivo, cancelar e avaliar.
-7. **Minha loja** (este): para contas com papel `merchant`, Conta > Minha loja lista os pedidos da
+7. **Minha loja** (PR 46): para contas com papel `merchant`, Conta > Minha loja lista os pedidos da
    loja (atualiza a cada 30 s só com a tela aberta), abre e fecha a loja e dá o próximo passo
    (aceitar, separar, saiu, entregue). Recusar e cancelar pedem confirmação; os botões seguem as
    mesmas regras de `TRANSITIONS` do servidor, que confere de novo (409 vira "Atualize a lista").
    A loja abre o detalhe do pedido sem avaliar nem cancelar como cliente.
 
-Depois: foto do perfil, Baseline Profile, busca por foto.
+8. **Foto de perfil** (este): toque no avatar da Conta abre o seletor de fotos do sistema (sem
+   pedir permissão de galeria). A foto é cortada no centro, reduzida para 384 px e girada pelo
+   EXIF antes de subir (`PUT /v1/me/avatar`): de 3-12 MB vira ~30-60 KB, sobe rápido em 3G. Fica
+   guardada em `files/foto` com a versão (`avatar_updated_at`) no nome: aparece sem internet na
+   Conta e na Início, e só é baixada de novo quando muda em outro aparelho. Some ao sair da conta.
+
+Depois: Baseline Profile, busca por foto.

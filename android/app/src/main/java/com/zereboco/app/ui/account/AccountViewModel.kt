@@ -1,16 +1,19 @@
 package com.zereboco.app.ui.account
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.SingletonImageLoader
 import com.zereboco.app.core.data.AccountRepository
 import com.zereboco.app.core.data.AddressRepository
 import com.zereboco.app.core.data.Appearance
+import com.zereboco.app.core.data.AvatarRepository
 import com.zereboco.app.core.data.SettingsRepository
 import com.zereboco.app.core.database.ZeRebocoDatabase
 import com.zereboco.app.core.model.Address
 import com.zereboco.app.core.network.Server
+import com.zereboco.app.core.network.toAppError
 import com.zereboco.app.core.session.Session
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +37,33 @@ class AccountViewModel @Inject constructor(
     private val okHttp: OkHttpClient,
     private val account: AccountRepository,
     addresses: AddressRepository,
+    private val avatars: AvatarRepository,
 ) : ViewModel() {
+    /** Foto de perfil guardada no aparelho (null = iniciais). */
+    val photo: StateFlow<File?> = avatars.photo
+
+    private val _photoBusy = MutableStateFlow(false)
+    val photoBusy: StateFlow<Boolean> = _photoBusy.asStateFlow()
+
+    private val _photoError = MutableStateFlow<String?>(null)
+    val photoError: StateFlow<String?> = _photoError.asStateFlow()
+
+    fun uploadPhoto(uri: Uri) = photoAction { avatars.upload(uri) }
+
+    fun removePhoto() = photoAction { avatars.remove() }
+
+    private fun photoAction(block: suspend () -> Result<Unit>) {
+        if (_photoBusy.value) return
+        _photoBusy.value = true
+        _photoError.value = null
+        viewModelScope.launch {
+            block().onFailure { e ->
+                _photoError.value = if (e is IllegalArgumentException) e.message else e.toAppError().message
+            }
+            _photoBusy.value = false
+        }
+    }
+
     /** Endereço de entrega escolhido (aparece ao lado de "Endereços"). */
     val address: StateFlow<Address?> = addresses.selected
 

@@ -1,5 +1,7 @@
 package com.zereboco.app.core
 
+import com.zereboco.app.core.data.toModel
+import com.zereboco.app.core.image.AvatarImage
 import com.zereboco.app.core.model.Contact
 import com.zereboco.app.core.model.User
 import com.zereboco.app.core.network.AuthInterceptor
@@ -69,6 +71,10 @@ class AccountTest {
         assertEquals(true, me.user.hasPassword)
         assertEquals(false, json.decodeFromString<MeResponse>("""{"user":{"id":"u","has_password":0}}""").user.hasPassword)
         assertEquals(null, json.decodeFromString<MeResponse>("""{"user":{"id":"u"}}""").user.hasPassword)
+        // Versão da foto: muda a cada foto nova; null = sem foto.
+        val withPhoto = json.decodeFromString<MeResponse>("""{"user":{"id":"u","has_avatar":true,"avatar_updated_at":"2026-12-16T12:00:00.000Z"}}""")
+        assertEquals("2026-12-16T12:00:00.000Z", withPhoto.user.toModel().avatarUpdatedAt)
+        assertNull(json.decodeFromString<MeResponse>("""{"user":{"id":"u","has_avatar":false,"avatar_updated_at":null}}""").user.avatarUpdatedAt)
         // Campo nulo não vai no corpo (o servidor trata ausente como "não mudar").
         assertEquals("""{"password":"segredo"}""", json.encodeToString(PasswordSetRequest.serializer(), PasswordSetRequest("segredo")))
     }
@@ -100,6 +106,14 @@ class AccountTest {
         .build()
 
     private fun get(client: OkHttpClient, url: String) = client.newCall(Request.Builder().url(url).build()).execute().close()
+
+    @Test fun avatarSampleKeepsShortSideAboveTarget() {
+        // Foto 4000x3000 de câmera: decodifica com 1/4 (1000x750), nunca menor que 384 no lado curto.
+        assertEquals(4, AvatarImage.sampleSize(4000, 3000, 384))
+        assertEquals(1, AvatarImage.sampleSize(500, 400, 384))
+        assertEquals(1, AvatarImage.sampleSize(200, 200, 384))
+        assertEquals(2, AvatarImage.sampleSize(800, 1600, 384))
+    }
 
     @Test fun sendsTokenOnlyToTheApi() {
         repeat(2) { server.enqueue(MockResponse.Builder().code(200).body("{}").build()) }

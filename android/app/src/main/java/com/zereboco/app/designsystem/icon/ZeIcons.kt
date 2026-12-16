@@ -46,6 +46,7 @@ object ZeIcons {
     @DrawableRes val Plus = R.drawable.ic_ph_plus
     @DrawableRes val Minus = R.drawable.ic_ph_minus
     @DrawableRes val Trash = R.drawable.ic_ph_trash
+    @DrawableRes val Camera = R.drawable.ic_ph_camera
     @DrawableRes val Warning = R.drawable.ic_ph_warning_circle
     @DrawableRes val WarningFill = R.drawable.ic_ph_warning_circle_fill
     @DrawableRes val Check = R.drawable.ic_ph_check_circle

@@ -97,4 +97,5 @@ fun UserDto.toModel() = User(
     phone = phone,
     role = role,
     hasPassword = hasPassword ?: false,
+    avatarUpdatedAt = avatarUpdatedAt,
 )

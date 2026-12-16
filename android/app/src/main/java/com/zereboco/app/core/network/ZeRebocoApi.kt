@@ -1,12 +1,16 @@
 package com.zereboco.app.core.network
 
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import retrofit2.http.Url
 
 /** Rotas da API /v1 usadas pelo app. O endereço do servidor vem de [ServerConfig]. */
@@ -64,6 +68,17 @@ interface ZeRebocoApi {
 
     @PATCH("v1/me")
     suspend fun updateMe(@Body body: UpdateMeRequest): MeResponse
+
+    /** Foto de perfil: JPEG até 200 KB (o app manda bem menos, ver AvatarImage). */
+    @PUT("v1/me/avatar")
+    suspend fun putAvatar(@Body body: RequestBody): AvatarResponse
+
+    @Streaming
+    @GET("v1/me/avatar")
+    suspend fun avatar(): ResponseBody
+
+    @DELETE("v1/me/avatar")
+    suspend fun deleteAvatar()
 
     @GET("v1/me/addresses")
     suspend fun addresses(): AddressesResponse

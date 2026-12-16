@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.zereboco.app.core.data.AccountRepository
 import com.zereboco.app.core.data.AddressRepository
+import com.zereboco.app.core.data.AvatarRepository
 import com.zereboco.app.core.data.CatalogRepository
 import com.zereboco.app.core.data.appErrorOrNull
 import com.zereboco.app.core.model.Category
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,6 +38,7 @@ class HomeViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     account: AccountRepository,
     addresses: AddressRepository,
+    avatars: AvatarRepository,
 ) : ViewModel() {
 
     /** Endereço de entrega (topo da Início). null = ainda não informou: mostra "Informe seu endereço". */
@@ -45,6 +48,9 @@ class HomeViewModel @Inject constructor(
     val userInitials: StateFlow<String?> = account.session
         .map { session -> session?.let { it.user?.initials.orEmpty() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Foto de perfil guardada no aparelho (null = mostra as iniciais). */
+    val userPhoto: StateFlow<File?> = avatars.photo
 
     /** Ponto de entrega: o endereço escolhido (sem endereço, centro de SP, como no iOS e no RN). */
     private val point = addresses.point

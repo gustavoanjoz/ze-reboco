@@ -115,7 +115,12 @@ data class UserDto(
     // O D1 (SQLite) devolve 1/0 em vez de true/false nesse campo.
     @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("has_password") val hasPassword: Boolean? = null,
+    /** Muda a cada foto nova: serve de versão da foto (null = sem foto). */
+    @SerialName("avatar_updated_at") val avatarUpdatedAt: String? = null,
 )
+
+@Serializable
+data class AvatarResponse(@SerialName("avatar_updated_at") val avatarUpdatedAt: String? = null)
 
 @Serializable
 data class MeResponse(val user: UserDto)

@@ -44,7 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zereboco.app.BuildConfig
 import com.zereboco.app.core.data.Appearance
 import com.zereboco.app.core.network.Server
-import com.zereboco.app.designsystem.component.InitialsAvatar
+import com.zereboco.app.designsystem.component.FormError
 import com.zereboco.app.designsystem.component.PrimaryButton
 import com.zereboco.app.designsystem.component.ZeTextButton
 import com.zereboco.app.designsystem.icon.ZeIcon
@@ -76,6 +76,9 @@ fun AccountScreen(
     val cacheBytes by viewModel.cacheBytes.collectAsStateWithLifecycle()
     val loggingOut by viewModel.loggingOut.collectAsStateWithLifecycle()
     val address by viewModel.address.collectAsStateWithLifecycle()
+    val photo by viewModel.photo.collectAsStateWithLifecycle()
+    val photoBusy by viewModel.photoBusy.collectAsStateWithLifecycle()
+    val photoError by viewModel.photoError.collectAsStateWithLifecycle()
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     val user = session?.user
 
@@ -109,7 +112,15 @@ fun AccountScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                InitialsAvatar(user?.initials.orEmpty(), size = 88.dp)
+                ProfilePhoto(
+                    initials = user?.initials.orEmpty(),
+                    photo = photo,
+                    signedIn = session != null,
+                    busy = photoBusy,
+                    onPick = viewModel::uploadPhoto,
+                    onRemove = viewModel::removePhoto,
+                )
+                photoError?.let { FormError(it) }
                 if (session != null) {
                     Text(
                         user?.name?.takeIf { it.isNotBlank() } ?: "Sua conta",
