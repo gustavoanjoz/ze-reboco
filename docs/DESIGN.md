@@ -103,3 +103,11 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - Erros com texto claro: sem internet, internet lenta, servidor fora. Tarefa cancelada (saiu da tela) não mostra erro.
 - Tela inteira falhou: `ErrorStateView` (ícone, motivo, "Tentar de novo"). Parte da tela falhou: `InlineErrorCard`.
 - Lista paginada que falha no meio não tenta sozinha sem parar: mostra "Tentar de novo" no fim e continua da mesma página.
+
+## Fotos (lote imagens, 2026-12-16)
+
+- Toda foto da internet passa pelo `ImagePipeline` (view `RemoteImage`), nunca `AsyncImage`.
+- A foto é reduzida ao tamanho em que aparece (pontos × escala da tela) com ImageIO, fora da thread principal.
+- Cache em memória (48 MB, fotos já reduzidas) e em disco (original, até 150 MB, apaga as menos usadas).
+- Pedidos repetidos da mesma foto viram um só download. Sem internet, o que já foi visto continua aparecendo.
+- Foto escolhida da galeria é reduzida para 1600 px antes de processar.

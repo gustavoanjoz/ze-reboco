@@ -55,7 +55,9 @@ struct SearchView: View {
                 .onChange(of: pickedItem) { _, item in
                     guard let item else { return }
                     Task {
-                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        // Foto da galeria pode ter 48 MP: reduz antes de reconhecer (menos memória, mesmo resultado).
+                        if let data = try? await item.loadTransferable(type: Data.self),
+                           let image = ImagePipeline.downsample(data, maxPixels: 1600) {
                             photoQuery = PhotoQuery(image: image)
                         }
                         pickedItem = nil

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Foto do produto (carregada por URL) sobre fundo branco, ou um SF Symbol
+/// Foto do produto (carregada por URL, reduzida e guardada pelo ImagePipeline) sobre fundo branco, ou um SF Symbol
 /// sobre fundo laranja claro quando não há foto ou ela não carrega.
 struct ProductThumbnail: View {
     let symbol: String
@@ -14,22 +14,17 @@ struct ProductThumbnail: View {
     var body: some View {
         Group {
             if let imageURL {
-                AsyncImage(url: imageURL, transaction: Transaction(animation: .default)) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .padding(size * 0.06)
-                            .frame(width: size, height: size)
-                            .background(Color.white, in: shape)
-                    case .failure:
-                        symbolTile
-                    default:
-                        shape.fill(Color(.secondarySystemFill))
-                            .frame(width: size, height: size)
-                            .overlay { ProgressView() }
-                    }
+                RemoteImage(url: imageURL, points: size) { image in
+                    image
+                        .scaledToFit()
+                        .padding(size * 0.06)
+                        .frame(width: size, height: size)
+                        .background(Color.white, in: shape)
+                } placeholder: {
+                    shape.fill(Color(.secondarySystemFill))
+                        .frame(width: size, height: size)
+                } failure: {
+                    symbolTile
                 }
             } else {
                 symbolTile
