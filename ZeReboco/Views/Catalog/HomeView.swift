@@ -31,16 +31,22 @@ struct HomeView: View {
                     }
                     .padding(.top, Spacing.sm)
                     .background { HeroBanner() }
-                    if let error = catalog.errorMessage {
-                        InlineErrorCard(message: error) { await reloadCatalog() }
-                            .padding(.horizontal, Spacing.md)
+                    if catalog.products.isEmpty, !catalog.isLoading, let error = catalog.lastError {
+                        // Primeira abertura sem internet e sem catálogo salvo: tela de falha inteira.
+                        ErrorStateView(error: error) { await reloadCatalog() }
+                            .frame(minHeight: 360)
+                    } else {
+                        if let error = catalog.errorMessage {
+                            InlineErrorCard(message: error) { await reloadCatalog() }
+                                .padding(.horizontal, Spacing.md)
+                        }
+                        categoriesSection
+                        reorderSection
+                        projectsSection
+                        featuredSection
+                        cheapSection
+                        nearbyStoresSection
                     }
-                    categoriesSection
-                    reorderSection
-                    projectsSection
-                    featuredSection
-                    cheapSection
-                    nearbyStoresSection
                 }
                 .padding(.bottom)
             }

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Category: Identifiable, Hashable {
+struct Category: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     /// Nome de um SF Symbol, usado quando a categoria não tem ícone 3D no catálogo de assets.

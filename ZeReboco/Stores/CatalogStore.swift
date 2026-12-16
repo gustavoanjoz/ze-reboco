@@ -38,6 +38,14 @@ final class CatalogStore {
     /// Ponto usado na última busca de lojas (endereço escolhido ou centro de SP).
     private(set) var point: (lat: Double, lng: Double) = (-23.5505, -46.6333)
     private(set) var errorMessage: String?
+    /// Última falha ao carregar (para a tela escolher o ícone e o texto certos).
+    private(set) var lastError: Error?
+    /// Quando o catálogo mostrado veio do servidor (agora ou do catálogo salvo).
+    private(set) var updatedAt: Date?
+    /// O catálogo na tela é o salvo no aparelho e a atualização falhou.
+    private(set) var isShowingSaved = false
+    /// Servidor + endereço do catálogo atual (chave do catálogo salvo).
+    private var cacheKey: String?
 
     /// Nome curto da loja para cards (sem o aviso "(catálogo de teste)").
     var storeDisplayName: String {
@@ -97,6 +105,10 @@ final class CatalogStore {
         nearby = [.sample]
         nearbyNextOffset = nil
         errorMessage = nil
+        lastError = nil
+        updatedAt = nil
+        isShowingSaved = false
+        cacheKey = nil
     }
 
     /// A loja de um produto (a da Início quando o produto não diz).
@@ -118,10 +130,30 @@ final class CatalogStore {
     }
 
     /// Recomeça a lista "Lojas perto de você" a partir do ponto atual.
+    /// A lista atual (às vezes a salva no aparelho) só é trocada quando a primeira página chega:
+    /// sem internet, as lojas salvas continuam na tela.
     func resetNearby(_ client: APIClient) async {
-        nearby = []
-        nearbyNextOffset = 0
-        await loadMoreNearby(client)
+        guard !isLoadingNearby else { return }
+        isLoadingNearby = true
+        defer { isLoadingNearby = false }
+        do {
+            let page = try await nearbyPage(client, offset: 0)
+            let stores = page.stores.map(StoreInfo.init(api:))
+            remember(stores)
+            nearby = stores
+            nearbyNextOffset = page.nextOffset
+            saveSnapshot()
+        } catch {
+            nearbyNextOffset = nil
+        }
+    }
+
+    private func nearbyPage(_ client: APIClient, offset: Int) async throws -> StoresResponse {
+        try await client.send("GET", "v1/stores", query: [
+            URLQueryItem(name: "lat", value: "\(point.lat)"), URLQueryItem(name: "lng", value: "\(point.lng)"),
+            URLQueryItem(name: "scope", value: "all"), URLQueryItem(name: "offset", value: "\(offset)"),
+            URLQueryItem(name: "limit", value: "20"),
+        ])
     }
 
     /// Próxima página de lojas (chamado quando a pessoa chega ao fim da lista).
@@ -130,11 +162,7 @@ final class CatalogStore {
         isLoadingNearby = true
         defer { isLoadingNearby = false }
         do {
-            let page: StoresResponse = try await client.send("GET", "v1/stores", query: [
-                URLQueryItem(name: "lat", value: "\(point.lat)"), URLQueryItem(name: "lng", value: "\(point.lng)"),
-                URLQueryItem(name: "scope", value: "all"), URLQueryItem(name: "offset", value: "\(offset)"),
-                URLQueryItem(name: "limit", value: "20"),
-            ])
+            let page = try await nearbyPage(client, offset: offset)
             let stores = page.stores.map(StoreInfo.init(api:))
             remember(stores)
             let seen = Set(nearby.map(\.id))
@@ -148,8 +176,20 @@ final class CatalogStore {
     /// Carrega da API a loja mais próxima que entrega no endereço, com suas categorias e produtos.
     /// SUPOSIÇÃO: sem endereço salvo, usa o centro de São Paulo como ponto de busca.
     func loadFromAPI(_ client: APIClient, near address: Address?) async {
+        let key = "\(client.baseURL.absoluteString)|\(address?.id.uuidString ?? "")"
+        if key != cacheKey {
+            // Outro servidor ou endereço: mostra na hora o catálogo salvo dele, se houver.
+            // Sem catálogo salvo, esvazia (nunca mostra o catálogo de teste com servidor ligado).
+            cacheKey = key
+            if let snapshot = await CatalogCache.load(key: key) {
+                apply(snapshot)
+            } else {
+                clearForServer()
+            }
+        }
         isLoading = true
         errorMessage = nil
+        lastError = nil
         defer { isLoading = false }
         do {
             var lat = -23.5505, lng = -46.6333 // SUPOSIÇÃO: centro de SP sem endereço
@@ -181,11 +221,69 @@ final class CatalogStore {
             self.store = store
             remember([store])
             source = .api(storeID: store.id)
+            updatedAt = .now
+            isShowingSaved = false
+            saveSnapshot()
         } catch is CancellationError {
             // Troca de endereço ou servidor no meio: a nova carga assume.
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar o catálogo."
+            lastError = error
+            let reason = (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar o catálogo."
+            if !products.isEmpty, let updatedAt {
+                isShowingSaved = true
+                errorMessage = "\(reason) Mostrando o catálogo salvo \(Self.relative(updatedAt))."
+            } else {
+                errorMessage = reason
+            }
         }
+    }
+
+    // MARK: Catálogo salvo no aparelho
+
+    private func apply(_ snapshot: CatalogSnapshot) {
+        store = snapshot.store
+        storeName = snapshot.store.name
+        pricing = snapshot.store.pricing
+        categories = snapshot.categories
+        allCategories = snapshot.allCategories
+        products = snapshot.products
+        nearby = snapshot.nearby
+        nearbyNextOffset = nil
+        knownStores = [:]
+        remember([snapshot.store] + snapshot.nearby)
+        if snapshot.point.count == 2 { point = (snapshot.point[0], snapshot.point[1]) }
+        source = .api(storeID: snapshot.store.id)
+        updatedAt = snapshot.savedAt
+        isShowingSaved = true
+    }
+
+    private func clearForServer() {
+        categories = []
+        allCategories = []
+        products = []
+        nearby = []
+        nearbyNextOffset = nil
+        knownStores = [:]
+        updatedAt = nil
+        isShowingSaved = false
+    }
+
+    private func saveSnapshot() {
+        guard let cacheKey, case .api = source, !products.isEmpty else { return }
+        CatalogCache.save(CatalogSnapshot(
+            key: cacheKey, savedAt: updatedAt ?? .now, store: store, categories: categories,
+            allCategories: allCategories, products: products, nearby: Array(nearby.prefix(20)),
+            point: [point.lat, point.lng]))
+    }
+
+    /// "hoje às 14:05", "ontem às 09:10" ou "em 12/12 às 18:00".
+    static func relative(_ date: Date) -> String {
+        let time = date.formatted(.dateTime.hour().minute().locale(Locale(identifier: "pt_BR")))
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "de hoje às \(time)" }
+        if calendar.isDateInYesterday(date) { return "de ontem às \(time)" }
+        let day = date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(Locale(identifier: "pt_BR")))
+        return "de \(day) às \(time)"
     }
 
     /// A API guarda o nome base do SF Symbol (ex.: "drop"); o app usa a versão preenchida.

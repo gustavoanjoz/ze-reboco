@@ -111,3 +111,11 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - Cache em memória (48 MB, fotos já reduzidas) e em disco (original, até 150 MB, apaga as menos usadas).
 - Pedidos repetidos da mesma foto viram um só download. Sem internet, o que já foi visto continua aparecendo.
 - Foto escolhida da galeria é reduzida para 1600 px antes de processar.
+
+## Catálogo salvo no aparelho (lote catálogo offline, 2026-12-16)
+
+- Cada carga boa do servidor grava o catálogo (loja, categorias, produtos, 20 primeiras lojas perto) em Application Support/catalog-cache.json, por servidor + endereço.
+- Ao abrir o app (ou trocar de endereço), o catálogo salvo aparece na hora e o servidor atualiza por trás.
+- Se a atualização falhar, o catálogo salvo continua e o cartão diz: "<motivo> Mostrando o catálogo salvo de hoje às 14:05."
+- Sem catálogo salvo e sem internet: tela de falha inteira com "Tentar de novo". Com servidor ligado, nunca aparece o catálogo de teste no lugar.
+- Lista de lojas perto só é trocada quando a primeira página nova chega.
