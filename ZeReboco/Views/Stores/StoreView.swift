@@ -18,16 +18,26 @@ final class StoreCatalogModel {
 
     init(store: StoreInfo) { self.store = store }
 
+    /// Cada reload (nova busca, outro filtro, puxar para atualizar) invalida respostas antigas
+    /// que ainda estejam chegando: só a resposta da busca atual entra na lista.
+    private var generation = 0
+
+    /// Recomeça da primeira página. A lista antiga fica na tela até a nova chegar (sem piscar).
     func reload(query: String, categoryID: String?, catalog: CatalogStore, client: APIClient?) async {
-        products = []
+        generation += 1
         nextOffset = 0
         error = nil
-        await loadMore(query: query, categoryID: categoryID, catalog: catalog, client: client)
+        isLoading = false
+        await fetch(offset: 0, query: query, categoryID: categoryID, catalog: catalog, client: client, replace: true)
     }
 
     func loadMore(query: String, categoryID: String?, catalog: CatalogStore, client: APIClient?, retrying: Bool = false) async {
-        guard let offset = nextOffset, !isLoading, error == nil || retrying else { return }
-        error = nil
+        guard let offset = nextOffset, offset > 0, !isLoading, error == nil || retrying else { return }
+        await fetch(offset: offset, query: query, categoryID: categoryID, catalog: catalog, client: client, replace: false)
+    }
+
+    private func fetch(offset: Int, query: String, categoryID: String?, catalog: CatalogStore,
+                       client: APIClient?, replace: Bool) async {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
 
         guard let client, !store.isSample else {
@@ -40,19 +50,28 @@ final class StoreCatalogModel {
             return
         }
 
+        let myGeneration = generation
         isLoading = true
-        defer { isLoading = false }
-        var query = [URLQueryItem(name: "offset", value: "\(offset)")]
-        if !trimmed.isEmpty { query.append(URLQueryItem(name: "q", value: trimmed)) }
-        if let categoryID { query.append(URLQueryItem(name: "category", value: categoryID)) }
+        error = nil
+        defer { if myGeneration == generation { isLoading = false } }
+        var items = [URLQueryItem(name: "offset", value: "\(offset)")]
+        if !trimmed.isEmpty { items.append(URLQueryItem(name: "q", value: trimmed)) }
+        if let categoryID { items.append(URLQueryItem(name: "category", value: categoryID)) }
         do {
-            let page: ProductsResponse = try await client.send("GET", "v1/stores/\(store.id)/products", query: query)
+            let page: ProductsResponse = try await client.send("GET", "v1/stores/\(store.id)/products", query: items)
+            guard myGeneration == generation else { return }
             let new = page.products.map { catalog.product(from: $0, store: store, client: client) }
-            products += new
+            if replace {
+                products = new
+            } else {
+                let seen = Set(products.map(\.id))
+                products += new.filter { !seen.contains($0.id) }
+            }
             nextOffset = page.nextOffset
             if trimmed.isEmpty && categoryID == nil { rememberCategories(new) }
         } catch {
-            if Task.isCancelled || error is CancellationError { return }
+            guard myGeneration == generation, !Task.isCancelled, !(error is CancellationError) else { return }
+            if replace { products = [] }
             // Mantém nextOffset: "Tentar de novo" continua da mesma página.
             self.error = error
         }

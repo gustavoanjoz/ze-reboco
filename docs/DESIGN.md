@@ -119,3 +119,11 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - Se a atualização falhar, o catálogo salvo continua e o cartão diz: "<motivo> Mostrando o catálogo salvo de hoje às 14:05."
 - Sem catálogo salvo e sem internet: tela de falha inteira com "Tentar de novo". Com servidor ligado, nunca aparece o catálogo de teste no lugar.
 - Lista de lojas perto só é trocada quando a primeira página nova chega.
+
+## Escala (lote escala, 2026-12-16)
+
+- O app nunca baixa o catálogo inteiro. A Início pede só 2 páginas (60 produtos) ao mesmo tempo, para as seções.
+- Categoria, busca e loja usam `ProductResultsList`/`StoreCatalogModel`: 30 por página, a próxima é pedida 5 itens antes do fim, busca espera 300 ms depois da última tecla e o filtro é feito no servidor (`q`, `category`).
+- Resposta de uma busca antiga que chega atrasada é descartada (contador de geração). Ao atualizar, a lista antiga fica até a nova chegar.
+- Busca por foto com servidor: no máximo 14 termos, 4 buscas por vez.
+- A grade da Início mostra todas as categorias do app; categoria sem produto mostra tela vazia própria.

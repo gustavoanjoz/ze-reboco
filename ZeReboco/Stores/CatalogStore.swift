@@ -89,6 +89,15 @@ final class CatalogStore {
         }
     }
 
+    /// Busca por um termo na loja da Início: no servidor (primeira página) ou no catálogo de teste.
+    func searchStore(_ term: String, client: APIClient?) async -> [Product] {
+        guard case .api = source, let client else { return search(term) }
+        let page: ProductsResponse? = try? await client.send(
+            "GET", "v1/stores/\(store.id)/products", query: [URLQueryItem(name: "q", value: term)])
+        let store = store
+        return page?.products.map { product(from: $0, store: store, client: client) } ?? []
+    }
+
     static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
     }
@@ -204,17 +213,20 @@ final class CatalogStore {
             let store = StoreInfo(api: apiStore)
 
             let cats: CategoriesResponse = try await client.send("GET", "v1/categories")
-            var apiProducts: [APIProduct] = []
-            var offset: Int? = 0
-            while let current = offset, apiProducts.count < 300 {
-                let page: ProductsResponse = try await client.send(
-                    "GET", "v1/stores/\(store.id)/products", query: [URLQueryItem(name: "offset", value: "\(current)")])
-                apiProducts += page.products
-                offset = page.nextOffset
-            }
+            // Só o que a Início mostra: 2 páginas (60 produtos) pedidas ao mesmo tempo, em vez de
+            // baixar o catálogo inteiro. Categoria e busca carregam aos poucos, direto do servidor.
+            let path = "v1/stores/\(store.id)/products"
+            async let first: ProductsResponse = client.send("GET", path, query: [URLQueryItem(name: "offset", value: "0")])
+            async let second: ProductsResponse? = try? client.send("GET", path, query: [URLQueryItem(name: "offset", value: "\(Self.pageSize)")])
+            let firstPage = try await first
+            var apiProducts = firstPage.products
+            if firstPage.nextOffset != nil, let page = await second { apiProducts += page.products }
+            var seenIDs = Set<String>()
+            apiProducts = apiProducts.filter { seenIDs.insert($0.id).inserted }
 
             allCategories = cats.categories.map { Category(id: $0.id, name: $0.name, symbol: Self.filledSymbol($0.icon)) }
-            categories = allCategories.filter { c in apiProducts.contains { $0.categoryId == c.id } }
+            // A grade da Início mostra todas as categorias do app (os produtos de cada uma vêm do servidor).
+            categories = allCategories
             products = apiProducts.map { product(from: $0, store: store, client: client) }
             storeName = store.name
             pricing = store.pricing
@@ -285,6 +297,9 @@ final class CatalogStore {
         let day = date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(Locale(identifier: "pt_BR")))
         return "de \(day) às \(time)"
     }
+
+    /// Tamanho da página de produtos da API (/v1/stores/:id/products).
+    static let pageSize = 30
 
     /// A API guarda o nome base do SF Symbol (ex.: "drop"); o app usa a versão preenchida.
     private static func filledSymbol(_ name: String) -> String {

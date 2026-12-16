@@ -83,18 +83,19 @@ private struct SearchContent: View {
     @Environment(CatalogStore.self) private var catalog
     @Environment(\.isSearching) private var isSearching
 
+    /// Resultados vêm do servidor, 30 por vez (o app não guarda o catálogo inteiro).
+    @State private var results: StoreCatalogModel?
+
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
-    private var results: [Product] { catalog.search(trimmedQuery) }
 
     var body: some View {
         if !trimmedQuery.isEmpty {
-            if results.isEmpty {
-                ContentUnavailableView.search(text: trimmedQuery)
-            } else {
-                List(results) { product in
-                    NavigationLink(value: product) { ProductRow(product: product) }
+            Group {
+                if let results, results.store.id == catalog.store.id {
+                    ProductResultsList(model: results, query: trimmedQuery, categoryID: nil)
+                } else {
+                    Color.clear.onAppear { results = StoreCatalogModel(store: catalog.store) }
                 }
-                .listStyle(.plain)
             }
         } else if isSearching {
             suggestionList

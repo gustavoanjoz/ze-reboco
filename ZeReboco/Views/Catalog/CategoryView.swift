@@ -1,38 +1,30 @@
 import SwiftUI
 
-/// Lista de produtos de uma categoria, com busca dentro dela e puxar para atualizar.
+/// Produtos de uma categoria da loja da Início, carregados aos poucos do servidor,
+/// com busca dentro da categoria e puxar para atualizar.
 struct CategoryView: View {
     @Environment(CatalogStore.self) private var catalog
-    @Environment(\.reloadCatalog) private var reloadCatalog
     let category: Category
     @State private var query = ""
-
-    private var products: [Product] {
-        let all = catalog.products(in: category)
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return all }
-        let ids = Set(catalog.search(trimmed).map(\.id))
-        return all.filter { ids.contains($0.id) }
-    }
+    @State private var model: StoreCatalogModel?
 
     var body: some View {
-        List(products) { product in
-            NavigationLink(value: product) {
-                ProductRow(product: product)
-            }
-        }
-        .listStyle(.plain)
-        .overlay {
-            if products.isEmpty && !query.isEmpty {
-                ContentUnavailableView.search(text: query)
+        Group {
+            if let model {
+                ProductResultsList(model: model, query: query, categoryID: category.id,
+                                   emptyMessage: "\(catalog.storeDisplayName) ainda não tem produtos de \(category.name).")
+            } else {
+                Color.clear
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Buscar em \(category.name)")
         .autocorrectionDisabled()
-        .refreshable { await reloadCatalog() }
         .navigationTitle(category.name)
         .navigationBarTitleDisplayMode(.large)
+        .onAppear {
+            if model?.store.id != catalog.store.id { model = StoreCatalogModel(store: catalog.store) }
+        }
     }
 }
 
@@ -40,5 +32,5 @@ struct CategoryView: View {
     NavigationStack {
         CategoryView(category: SampleData.categories[0])
     }
-    .environment(CartStore(persists: false)).environment(CatalogStore())
+    .environment(CartStore(persists: false)).environment(CatalogStore()).environment(BackendStore())
 }

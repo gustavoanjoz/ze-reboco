@@ -14,6 +14,7 @@ struct PhotoSearchView: View {
     let onRetake: () -> Void
 
     @Environment(CatalogStore.self) private var catalog
+    @Environment(BackendStore.self) private var backend
     @Environment(\.dismiss) private var dismiss
     @State private var isReading = true
     @State private var terms: [String] = []
@@ -106,30 +107,46 @@ struct PhotoSearchView: View {
 
     /// Junta o que o iPhone viu (objeto e texto) e pontua os produtos do catálogo.
     /// Texto da embalagem vale mais: nome e marca escritos são mais certeiros que o formato.
+    /// Com servidor, cada termo é uma busca (no máximo 14, de 4 em 4, para não pesar em 3G).
     private func analyze() async {
         let reading = await VisualSearch.read(query.image)
+
+        var candidates: [(term: String, weight: Double)] = []
+        func add(_ term: String, _ weight: Double) {
+            if !candidates.contains(where: { $0.term == term }) { candidates.append((term, weight)) }
+        }
+        for word in reading.words.prefix(8) {
+            // "parafusos" → "parafuso": o catálogo costuma estar no singular.
+            add(word.hasSuffix("s") && word.count > 4 ? String(word.dropLast()) : word, 3)
+        }
+        for (index, label) in reading.labels.enumerated() {
+            for term in VisualSearch.terms(forLabel: label) { add(term, max(0.5, 2 - Double(index) * 0.15)) }
+        }
+        candidates = Array(candidates.prefix(14))
+
         var found: [String] = []
         var score: [String: Double] = [:]
         var byID: [String: Product] = [:]
-
-        func consider(_ term: String, weight: Double) {
-            let hits = catalog.search(term)
-            guard !hits.isEmpty else { return }
-            if !found.contains(term) { found.append(term) }
-            for product in hits {
-                byID[product.id] = product
-                score[product.id, default: 0] += weight
+        let client = backend.client
+        let catalog = catalog
+        var start = 0
+        while start < candidates.count, !Task.isCancelled {
+            let batch = Array(candidates[start..<min(start + 4, candidates.count)])
+            start += 4
+            let hits = await withTaskGroup(of: (Int, [Product]).self) { group in
+                for (offset, candidate) in batch.enumerated() {
+                    group.addTask { await (offset, catalog.searchStore(candidate.term, client: client)) }
+                }
+                var results = Array(repeating: [Product](), count: batch.count)
+                for await (offset, products) in group { results[offset] = products }
+                return results
             }
-        }
-
-        for word in reading.words.prefix(40) {
-            consider(word, weight: 3)
-            // "parafusos" → "parafuso": o catálogo costuma estar no singular.
-            if word.hasSuffix("s"), word.count > 4 { consider(String(word.dropLast()), weight: 3) }
-        }
-        for (index, label) in reading.labels.enumerated() {
-            for term in VisualSearch.terms(forLabel: label) {
-                consider(term, weight: max(0.5, 2 - Double(index) * 0.15))
+            for (candidate, products) in zip(batch, hits) where !products.isEmpty {
+                found.append(candidate.term)
+                for product in products {
+                    byID[product.id] = product
+                    score[product.id, default: 0] += candidate.weight
+                }
             }
         }
 
