@@ -18,6 +18,25 @@ struct APIClient {
         return e
     }()
 
+    /// Sessão única do app: tempos curtos (em 3G fraco, esperar 60 s é pior do que avisar e
+    /// deixar tentar de novo) e cache HTTP maior, que respeita os cabeçalhos de cache da API.
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 60
+        config.waitsForConnectivity = false
+        config.httpMaximumConnectionsPerHost = 6
+        config.urlCache = URLCache(memoryCapacity: 8 * 1024 * 1024, diskCapacity: 64 * 1024 * 1024)
+        config.requestCachePolicy = .useProtocolCachePolicy
+        return URLSession(configuration: config)
+    }()
+
+    /// Pedidos de leitura (GET) são tentados de novo sozinhos quando a rede falha ou o servidor
+    /// está sobrecarregado: até 2 vezes, esperando 0,7 s e depois 2 s. Escritas (POST, PUT, DELETE)
+    /// nunca são repetidas aqui, para não criar pedido duplicado.
+    static let retryDelays: [Duration] = [.milliseconds(700), .seconds(2)]
+    private static let retryableStatus: Set<Int> = [408, 429, 500, 502, 503, 504]
+
     func url(_ path: String, query: [URLQueryItem] = []) -> URL {
         var url = baseURL.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
@@ -27,7 +46,6 @@ struct APIClient {
     func request(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil) throws -> URLRequest {
         var request = URLRequest(url: url(path, query: query))
         request.httpMethod = method
-        request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
@@ -40,14 +58,7 @@ struct APIClient {
     func send<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = [],
                             body: (any Encodable)? = nil, as type: T.Type = T.self) async throws -> T {
         let request = try request(method, path, query: query, body: body)
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw APIError.network
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, status) = try await Self.perform(request, retrying: method == "GET")
         guard (200..<300).contains(status) else {
             let code = (try? Self.decoder.decode(ErrorBody.self, from: data))?.error ?? "http_\(status)"
             throw APIError.server(status: status, code: code)
@@ -65,14 +76,7 @@ struct APIClient {
         var request = try request(method, path)
         request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
-        let response: URLResponse
-        let body: Data
-        do {
-            (body, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw APIError.network
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (body, status) = try await Self.perform(request, retrying: false)
         guard (200..<300).contains(status) else {
             let code = (try? Self.decoder.decode(ErrorBody.self, from: body))?.error ?? "http_\(status)"
             throw APIError.server(status: status, code: code)
@@ -83,13 +87,7 @@ struct APIClient {
     func download(_ path: String) async throws -> Data? {
         var request = try request("GET", path)
         request.setValue("*/*", forHTTPHeaderField: "Accept")
-        let (data, response): (Data, URLResponse)
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw APIError.network
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, status) = try await Self.perform(request, retrying: true)
         if status == 404 { return nil }
         guard (200..<300).contains(status) else { throw APIError.server(status: status, code: "http_\(status)") }
         return data
@@ -104,11 +102,48 @@ struct APIClient {
         return request
     }
 
+    /// Faz a chamada, traduz erros de rede e repete leituras que falharam por motivo passageiro.
+    /// Tarefa cancelada (a pessoa saiu da tela) vira CancellationError, que as telas ignoram.
+    static func perform(_ request: URLRequest, retrying: Bool) async throws -> (Data, Int) {
+        var attempt = 0
+        while true {
+            do {
+                let (data, response) = try await session.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if retrying, retryableStatus.contains(status), attempt < retryDelays.count {
+                    try await Task.sleep(for: retryDelays[attempt])
+                    attempt += 1
+                    continue
+                }
+                return (data, status)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as URLError {
+                if error.code == .cancelled || Task.isCancelled { throw CancellationError() }
+                let mapped = APIError(error)
+                // Sem internet de vez não adianta repetir; conexão que caiu no meio ou lenta, sim.
+                if retrying, mapped != .offline, attempt < retryDelays.count {
+                    try await Task.sleep(for: retryDelays[attempt])
+                    attempt += 1
+                    continue
+                }
+                throw mapped
+            } catch {
+                throw APIError.network
+            }
+        }
+    }
+
     struct Empty: Decodable {}
     private struct ErrorBody: Decodable { let error: String }
 }
 
 enum APIError: LocalizedError, Equatable {
+    /// O aparelho está sem internet.
+    case offline
+    /// A internet está muito lenta (tempo esgotado).
+    case slow
+    /// Outra falha de rede (servidor fora do ar, conexão recusada…).
     case network
     case decoding
     case server(status: Int, code: String)
@@ -117,13 +152,29 @@ enum APIError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .network: "Sem conexão com o servidor."
+        case .offline: "Você está sem internet. Confira o Wi-Fi ou os dados móveis."
+        case .slow: "A internet está lenta e a resposta demorou. Tente de novo."
+        case .network: "Não conseguimos falar com o servidor. Tente de novo em instantes."
         case .decoding: "Resposta inesperada do servidor."
         case .notLoggedIn: "Entre com seu e-mail na aba Conta para pedir."
         case .noStore: "Nenhuma loja entrega nesse endereço agora."
         case .server(_, let code): Self.messages[code] ?? "Erro do servidor (\(code))."
         }
     }
+
+    init(_ error: URLError) {
+        switch error.code {
+        case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive:
+            self = .offline
+        case .timedOut:
+            self = .slow
+        default:
+            self = .network
+        }
+    }
+
+    /// Falha de conexão (e não um "não" do servidor): a tela pode oferecer "Tentar de novo".
+    var isConnectivity: Bool { self == .offline || self == .slow || self == .network }
 
     private static let messages: [String: String] = [
         "invalid_code": "Código incorreto.",

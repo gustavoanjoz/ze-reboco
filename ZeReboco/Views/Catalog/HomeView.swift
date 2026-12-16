@@ -32,9 +32,7 @@ struct HomeView: View {
                     .padding(.top, Spacing.sm)
                     .background { HeroBanner() }
                     if let error = catalog.errorMessage {
-                        Label(error, ph: "exclamationmark.triangle")
-                            .font(.inter(.subheadline))
-                            .foregroundStyle(.secondary)
+                        InlineErrorCard(message: error) { await reloadCatalog() }
                             .padding(.horizontal, Spacing.md)
                     }
                     categoriesSection

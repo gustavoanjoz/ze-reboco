@@ -181,6 +181,8 @@ final class CatalogStore {
             self.store = store
             remember([store])
             source = .api(storeID: store.id)
+        } catch is CancellationError {
+            // Troca de endereço ou servidor no meio: a nova carga assume.
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar o catálogo."
         }

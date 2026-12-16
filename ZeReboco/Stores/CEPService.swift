@@ -43,7 +43,7 @@ enum CEPService {
         }
         let result: Result
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await APIClient.session.data(from: url)
             result = try JSONDecoder().decode(Result.self, from: data)
         } catch {
             throw LookupError.network

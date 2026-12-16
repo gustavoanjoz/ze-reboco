@@ -87,11 +87,12 @@ struct SnackbarView: View {
 
 extension View {
     /// Mostra o aviso atual da `SnackbarCenter` acima da barra de abas.
-    func snackbarHost(_ center: SnackbarCenter) -> some View {
+    /// `raised`: sobe o snackbar para não cobrir o aviso de "sem internet".
+    func snackbarHost(_ center: SnackbarCenter, raised: Bool = false) -> some View {
         overlay(alignment: .bottom) {
             if let message = center.current {
                 SnackbarView(message: message) { center.dismiss() }
-                    .padding(.bottom, 96)
+                    .padding(.bottom, raised ? 144 : 96)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .id(message.id)
             }

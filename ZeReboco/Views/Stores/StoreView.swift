@@ -10,7 +10,9 @@ final class StoreCatalogModel {
     private(set) var products: [Product] = []
     private(set) var nextOffset: Int? = 0
     private(set) var isLoading = false
-    private(set) var errorMessage: String?
+    /// Última falha. Com ela, a rolagem não tenta sozinha de novo (evita repetir sem parar em
+    /// internet ruim); a pessoa toca em "Tentar de novo".
+    private(set) var error: Error?
     /// Categorias que já apareceram nos produtos desta loja (para os filtros).
     private(set) var categoryIDs: [String] = []
 
@@ -19,12 +21,13 @@ final class StoreCatalogModel {
     func reload(query: String, categoryID: String?, catalog: CatalogStore, client: APIClient?) async {
         products = []
         nextOffset = 0
-        errorMessage = nil
+        error = nil
         await loadMore(query: query, categoryID: categoryID, catalog: catalog, client: client)
     }
 
-    func loadMore(query: String, categoryID: String?, catalog: CatalogStore, client: APIClient?) async {
-        guard let offset = nextOffset, !isLoading else { return }
+    func loadMore(query: String, categoryID: String?, catalog: CatalogStore, client: APIClient?, retrying: Bool = false) async {
+        guard let offset = nextOffset, !isLoading, error == nil || retrying else { return }
+        error = nil
         let trimmed = query.trimmingCharacters(in: .whitespaces)
 
         guard let client, !store.isSample else {
@@ -49,9 +52,9 @@ final class StoreCatalogModel {
             nextOffset = page.nextOffset
             if trimmed.isEmpty && categoryID == nil { rememberCategories(new) }
         } catch {
-            if Task.isCancelled { return }
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar os produtos."
-            nextOffset = nil
+            if Task.isCancelled || error is CancellationError { return }
+            // Mantém nextOffset: "Tentar de novo" continua da mesma página.
+            self.error = error
         }
     }
 
@@ -97,14 +100,22 @@ struct StoreView: View {
                 if model.isLoading {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
+                } else if let error = model.error, !model.products.isEmpty {
+                    InlineErrorCard(message: (error as? LocalizedError)?.errorDescription ?? "Não deu para carregar mais.") {
+                        await model.loadMore(query: query, categoryID: categoryID, catalog: catalog,
+                                             client: backend.client, retrying: true)
+                    }
+                    .listRowSeparator(.hidden)
                 }
             }
         }
         .listStyle(.plain)
         .overlay {
             if !model.isLoading && model.products.isEmpty {
-                if let error = model.errorMessage {
-                    ContentUnavailableView("Não deu para carregar", image: "ph-warning", description: Text(error))
+                if let error = model.error {
+                    ErrorStateView(error: error) {
+                        await model.reload(query: query, categoryID: categoryID, catalog: catalog, client: backend.client)
+                    }
                 } else if !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }

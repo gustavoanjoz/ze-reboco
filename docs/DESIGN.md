@@ -91,3 +91,15 @@ Valem para toda tela nova:
 - Começa pelo mínimo: CEP (ViaCEP) ou "Usar minha localização". O endereço só aparece depois disso.
 - Pino fixo no centro; a pessoa arrasta o mapa. Quando o mapa para, rua, bairro, cidade e CEP vêm do ponto do pino (busca com atraso de 0,4 s, porque o iPhone limita essas buscas). O número digitado não é sobrescrito.
 - Tipo de local em segmentos; "Outro" pede um apelido (vira o rótulo do endereço). Quem recebe: "Eu" ou "Outra pessoa" (nome e celular).
+
+## Internet fraca e sem internet (lote rede, 2026-12-16)
+
+Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simples.
+
+- `NetworkMonitor` (no ambiente) diz se há internet, se o Modo de Pouco Dados está ligado e se a rede é cara.
+- Sem internet: aviso fixo escuro acima da barra de abas ("Sem internet. Mostrando o que já foi carregado."). Quando volta: snackbar verde "Internet de volta" e o que falhou recarrega sozinho.
+- `APIClient.session`: tempo de resposta de 15 s (avisar cedo é melhor que travar), cache HTTP de 64 MB.
+- Leituras (GET) tentam de novo sozinhas até 2 vezes (0,7 s e 2 s) quando a rede falha ou o servidor responde 408/429/5xx. Escritas nunca repetem sozinhas (sem pedido duplicado).
+- Erros com texto claro: sem internet, internet lenta, servidor fora. Tarefa cancelada (saiu da tela) não mostra erro.
+- Tela inteira falhou: `ErrorStateView` (ícone, motivo, "Tentar de novo"). Parte da tela falhou: `InlineErrorCard`.
+- Lista paginada que falha no meio não tenta sozinha sem parar: mostra "Tentar de novo" no fim e continua da mesma página.

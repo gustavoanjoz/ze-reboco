@@ -133,7 +133,7 @@ final class OrderStore {
     /// WebSocket /v1/orders/:id/live: recebe {order_id, status, at} a cada mudança.
     private func connectLive(_ order: Order, client: APIClient) {
         guard let remoteID = order.remoteID, liveTasks[order.id] == nil else { return }
-        let task = URLSession.shared.webSocketTask(with: client.webSocketRequest("v1/orders/\(remoteID)/live"))
+        let task = APIClient.session.webSocketTask(with: client.webSocketRequest("v1/orders/\(remoteID)/live"))
         liveTasks[order.id] = task
         task.resume()
         let id = order.id

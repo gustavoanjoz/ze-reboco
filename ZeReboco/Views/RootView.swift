@@ -17,6 +17,7 @@ struct RootView: View {
     @Environment(AuthStore.self) private var auth
     @Environment(SnackbarCenter.self) private var snackbar
     @Environment(AvatarStore.self) private var avatar
+    @Environment(NetworkMonitor.self) private var network
 
     /// Recarrega o catálogo quando muda o servidor ou o endereço de entrega.
     private var catalogKey: String {
@@ -51,7 +52,13 @@ struct RootView: View {
         .tint(.brandText)
         .minimizeTabBarOnScroll()
         .environment(\.reloadCatalog, { await reloadCatalog() })
-        .snackbarHost(snackbar)
+        .offlineBanner(network)
+        .snackbarHost(snackbar, raised: !network.isOnline)
+        .onChange(of: network.reconnections) {
+            snackbar.show("Internet de volta", tone: .success)
+            // O que falhou sem internet é carregado de novo sozinho.
+            if catalog.errorMessage != nil { Task { await reloadCatalog() } }
+        }
         .fullScreenCover(isPresented: $isShowingWelcome, onDismiss: {
             askedLogin = true
             askAddressIfNeeded()
@@ -117,5 +124,6 @@ struct RootView: View {
         .environment(AuthStore())
         .environment(SnackbarCenter())
         .environment(AvatarStore(persists: false))
+        .environment(NetworkMonitor.preview(online: false))
         .tint(.brand)
 }
