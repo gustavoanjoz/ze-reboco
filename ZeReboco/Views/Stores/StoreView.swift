@@ -108,6 +108,9 @@ struct StoreView: View {
             }
 
             Section {
+                if model.products.isEmpty && (model.isLoading || (model.nextOffset == 0 && model.error == nil)) {
+                    ProductRowsSkeleton()
+                }
                 ForEach(model.products) { product in
                     NavigationLink(value: product) { ProductRow(product: product) }
                         .onAppear {
@@ -116,7 +119,7 @@ struct StoreView: View {
                             }
                         }
                 }
-                if model.isLoading {
+                if model.isLoading && !model.products.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
                 } else if let error = model.error, !model.products.isEmpty {

@@ -50,7 +50,8 @@ struct HomeBannerCarousel: View {
         }
         .task(id: current) {
             // Troca sozinho a cada 5 s; tocar/arrastar reinicia a contagem.
-            guard !reduceMotion, slides.count > 1 else { return }
+            // Parado com "Reduzir movimento" ou no Modo de Pouca Energia (celular simples, bateria fraca).
+            guard !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled, slides.count > 1 else { return }
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
             let index = slides.firstIndex { $0.id == current } ?? 0

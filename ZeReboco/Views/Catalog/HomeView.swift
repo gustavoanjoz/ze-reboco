@@ -31,7 +31,10 @@ struct HomeView: View {
                     }
                     .padding(.top, Spacing.sm)
                     .background { HeroBanner() }
-                    if catalog.products.isEmpty, !catalog.isLoading, let error = catalog.lastError {
+                    if catalog.products.isEmpty && catalog.isLoading {
+                        // Primeira abertura (sem catálogo salvo): formato da tela enquanto carrega.
+                        HomeSkeleton(columns: columns)
+                    } else if catalog.products.isEmpty, let error = catalog.lastError {
                         // Primeira abertura sem internet e sem catálogo salvo: tela de falha inteira.
                         ErrorStateView(error: error) { await reloadCatalog() }
                             .frame(minHeight: 360)
@@ -78,7 +81,6 @@ struct HomeView: View {
             // O topo (ZB, endereço, conta) é desenhado pela própria tela.
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isChoosingAddress) { AddressChooserView() }
-            .overlay { if catalog.isLoading && catalog.products.isEmpty { ProgressView() } }
             .navigationDestination(for: Category.self) { CategoryView(category: $0) }
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
             .navigationDestination(for: AllCategoriesRoute.self) { _ in AllCategoriesView() }
@@ -309,6 +311,16 @@ struct HomeView: View {
                 }
                 if catalog.isLoadingNearby {
                     ProgressView().padding(Spacing.md)
+                } else if catalog.nearby.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        Text("Nenhuma loja perto deste endereço ainda.")
+                            .font(.inter(.subheadline))
+                            .foregroundStyle(.secondary)
+                        Button("Trocar endereço") { isChoosingAddress = true }
+                            .font(.inter(.subheadline, .semibold))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, Spacing.sm)
                 }
             }
         }

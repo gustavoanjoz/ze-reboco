@@ -127,3 +127,10 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - Resposta de uma busca antiga que chega atrasada é descartada (contador de geração). Ao atualizar, a lista antiga fica até a nova chegar.
 - Busca por foto com servidor: no máximo 14 termos, 4 buscas por vez.
 - A grade da Início mostra todas as categorias do app; categoria sem produto mostra tela vazia própria.
+
+## Estados de carregamento e vazios (lote estados, 2026-12-16)
+
+- Primeira carga de lista mostra esqueleto (`ProductRowsSkeleton`, `ProductCardsSkeleton`, `HomeSkeleton`) em vez de spinner solto: a tela não pula quando o conteúdo chega. Brilho para quando "Reduzir movimento" está ligado.
+- Spinner pequeno só para "carregando mais" no fim de lista ou dentro de botão.
+- Toda tela vazia diz o que aconteceu e o que fazer: carrinho vazio e nenhum pedido têm "Ver produtos"; categoria sem produto diz o nome da loja; sem lojas perto oferece "Trocar endereço".
+- Carrossel da Início não troca sozinho com "Reduzir movimento" ou Modo de Pouca Energia.

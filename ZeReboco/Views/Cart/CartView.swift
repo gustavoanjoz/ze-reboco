@@ -14,6 +14,9 @@ struct CartView: View {
                         Label("Carrinho vazio", ph: "cart", size: 56)
                     } description: {
                         Text("Adicione produtos pelo Início ou pela Busca.")
+                    } actions: {
+                        Button("Ver produtos") { router.selectedTab = .home }
+                            .brandProminentButton()
                     }
                 } else {
                     itemsList

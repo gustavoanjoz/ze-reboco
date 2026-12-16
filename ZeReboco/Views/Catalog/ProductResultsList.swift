@@ -19,6 +19,9 @@ struct ProductResultsList: View {
 
     var body: some View {
         List {
+            if model.products.isEmpty && (model.isLoading || (model.nextOffset == 0 && model.error == nil)) {
+                ProductRowsSkeleton()
+            }
             ForEach(model.products) { product in
                 NavigationLink(value: product) { ProductRow(product: product) }
                     .onAppear {
@@ -43,7 +46,7 @@ struct ProductResultsList: View {
         .overlay {
             if model.products.isEmpty {
                 if model.isLoading {
-                    ProgressView()
+                    EmptyView()
                 } else if let error = model.error {
                     ErrorStateView(error: error) { await reload() }
                 } else if !trimmed.isEmpty {
