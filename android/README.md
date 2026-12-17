@@ -125,8 +125,8 @@ kotlinx.serialization. minSdk 24, targetSdk 36.
 - Ícones como vetores do Android (só os usados), sem biblioteca de ícones.
 - Ícones 3D de categoria em WebP.
 - Itens de lista com `key` e `contentType` (reaproveitamento), modelos `@Immutable`.
-- `profileinstaller`: os perfis de inicialização das bibliotecas (Compose etc.) são aplicados no
-  aparelho. Próximo passo: perfil de inicialização próprio (Baseline Profile) gerado no CI.
+- Baseline Profile próprio (lote 9) + `profileinstaller`: abertura e rolagem já compiladas na
+  instalação, sem depender do Google Play.
 - Debug: StrictMode (disco/rede na thread principal) e LeakCanary (vazamento de memória).
 
 ## Lotes
@@ -146,10 +146,17 @@ kotlinx.serialization. minSdk 24, targetSdk 36.
    mesmas regras de `TRANSITIONS` do servidor, que confere de novo (409 vira "Atualize a lista").
    A loja abre o detalhe do pedido sem avaliar nem cancelar como cliente.
 
-8. **Foto de perfil** (este): toque no avatar da Conta abre o seletor de fotos do sistema (sem
+8. **Foto de perfil** (PR 47): toque no avatar da Conta abre o seletor de fotos do sistema (sem
    pedir permissão de galeria). A foto é cortada no centro, reduzida para 384 px e girada pelo
    EXIF antes de subir (`PUT /v1/me/avatar`): de 3-12 MB vira ~30-60 KB, sobe rápido em 3G. Fica
    guardada em `files/foto` com a versão (`avatar_updated_at`) no nome: aparece sem internet na
    Conta e na Início, e só é baixada de novo quando muda em outro aparelho. Some ao sair da conta.
 
-Depois: Baseline Profile, busca por foto.
+9. **Perfil de inicialização** (este): módulo `baselineprofile` abre o app num emulador e percorre
+   Início, rolagem, produto e Busca, gravando o código usado. O perfil fica versionado em
+   `app/src/release/generated/baselineProfiles/` e vai dentro do APK: o Android compila esse
+   código na instalação (sem esperar o aparelho "aprender"), e o R8 põe as classes da abertura
+   juntas no dex. Para gerar de novo depois de mudar telas: Actions > Android nativo > Run
+   workflow, ou `[perfil]` na mensagem do commit; o job `perfil` imprime os arquivos no log.
+
+Depois: busca por foto.

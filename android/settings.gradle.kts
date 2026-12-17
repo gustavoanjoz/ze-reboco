@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "ZeReboco"
 include(":app")
+// Gera o perfil de inicialização (Baseline Profile) num emulador: ver baselineprofile/.
+include(":baselineprofile")
