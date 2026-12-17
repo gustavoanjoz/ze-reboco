@@ -18,7 +18,7 @@ struct ProductCard: View {
             // Loja que vende (marketplace).
             let store = catalog.storeInfo(for: product)
             HStack(spacing: Spacing.xs) {
-                StoreAvatar(name: store.name, colorHex: store.brandColorHex, size: 18)
+                StoreAvatar(store: store, size: 18)
                 Text(store.name)
                     .font(.inter(.caption2, .medium))
                     .foregroundStyle(.secondary)

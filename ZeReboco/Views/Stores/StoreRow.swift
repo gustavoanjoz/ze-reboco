@@ -6,7 +6,7 @@ struct StoreRow: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            StoreAvatar(name: store.name, colorHex: store.brandColorHex, size: 52)
+            StoreAvatar(store: store, size: 52)
                 .saturation(store.isOpen ? 1 : 0)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.name)

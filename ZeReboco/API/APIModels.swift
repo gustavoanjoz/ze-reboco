@@ -20,6 +20,9 @@ struct APIStore: Decodable {
     let deliversHere: Bool?
     let freeDeliveryOverCents: Int?
     let brandColor: String?
+    /// Foto/logo da loja: chave no armazenamento da API (servida em /img/<chave>) ou URL completa.
+    let logoKey: String?
+    let logoUrl: String?
 }
 
 struct ProductsResponse: Decodable {

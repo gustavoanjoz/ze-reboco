@@ -161,7 +161,7 @@ struct StoreView: View {
     private var header: some View {
         let color = store.brandColorHex.flatMap(Color.init(hex:)) ?? .brand
         return VStack(spacing: Spacing.sm) {
-            StoreAvatar(name: store.name, colorHex: store.brandColorHex, size: 72)
+            StoreAvatar(store: store, size: 72)
                 .overlay { Circle().strokeBorder(Color.canvas, lineWidth: 3) }
                 .padding(.top, 56)
             Text(store.name)

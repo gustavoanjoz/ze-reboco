@@ -147,7 +147,7 @@ final class CatalogStore {
         defer { isLoadingNearby = false }
         do {
             let page = try await nearbyPage(client, offset: 0)
-            let stores = page.stores.map(StoreInfo.init(api:))
+            let stores = page.stores.map { StoreInfo(api: $0, client: client) }
             remember(stores)
             nearby = stores
             nearbyNextOffset = page.nextOffset
@@ -172,7 +172,7 @@ final class CatalogStore {
         defer { isLoadingNearby = false }
         do {
             let page = try await nearbyPage(client, offset: offset)
-            let stores = page.stores.map(StoreInfo.init(api:))
+            let stores = page.stores.map { StoreInfo(api: $0, client: client) }
             remember(stores)
             let seen = Set(nearby.map(\.id))
             nearby += stores.filter { !seen.contains($0.id) }
@@ -210,7 +210,7 @@ final class CatalogStore {
             let stores: StoresResponse = try await client.send(
                 "GET", "v1/stores", query: [URLQueryItem(name: "lat", value: "\(lat)"), URLQueryItem(name: "lng", value: "\(lng)")])
             guard let apiStore = stores.stores.first else { throw APIError.noStore }
-            let store = StoreInfo(api: apiStore)
+            let store = StoreInfo(api: apiStore, client: client)
 
             let cats: CategoriesResponse = try await client.send("GET", "v1/categories")
             // Só o que a Início mostra: 2 páginas (60 produtos) pedidas ao mesmo tempo, em vez de

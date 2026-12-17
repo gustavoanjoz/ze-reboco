@@ -31,6 +31,7 @@ struct CartView: View {
                 }
             }
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
+            .navigationDestination(for: StoreInfo.self) { StoreView(store: $0) }
             .sheet(isPresented: $isCheckingOut) {
                 CheckoutView { order in router.showOrder(order.id) }
             }
@@ -39,6 +40,22 @@ struct CartView: View {
 
     private var itemsList: some View {
         List {
+            // De qual loja é este carrinho (marketplace: uma loja por pedido), com a foto dela.
+            if let store = cart.store {
+                Section {
+                    NavigationLink(value: store) {
+                        HStack(spacing: Spacing.md) {
+                            StoreAvatar(store: store, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(store.name).font(.inter(.subheadline, .semibold)).lineLimit(1)
+                                Text("Entrega em \(store.etaText)")
+                                    .font(.inter(.caption))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
             if cart.missingForFreeDeliveryCents > 0 {
                 Section {
                     VStack(alignment: .leading, spacing: Spacing.sm) {

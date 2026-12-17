@@ -16,6 +16,10 @@ struct StoreInfo: Identifiable, Hashable, Codable {
     var freeDeliveryOverCents: Int? = nil
     /// Cor da loja ("#RRGGBB"), usada no avatar e na capa enquanto não há logo.
     var brandColorHex: String? = nil
+    /// Foto/logo da loja (URL completa). Sem foto, o app desenha um logo com a cor e as iniciais.
+    var logoURLString: String? = nil
+
+    var logoURL: URL? { logoURLString.flatMap(URL.init(string:)) }
 
     var pricing: DeliveryPricing {
         DeliveryPricing(feeCents: deliveryFeeCents, freeFromCents: freeDeliveryOverCents,
@@ -48,10 +52,14 @@ struct StoreInfo: Identifiable, Hashable, Codable {
 }
 
 extension StoreInfo {
-    init(api s: APIStore) {
+    init(api s: APIStore, client: APIClient) {
         self.init(id: s.id, name: s.name, district: s.district, city: s.city, distanceKm: s.distanceKm,
                   deliversHere: s.deliversHere ?? true, isOpen: s.isOpen, etaText: "\(s.etaMinutes) min",
                   deliveryFeeCents: s.deliveryFeeCents, minOrderCents: s.minOrderCents,
-                  freeDeliveryOverCents: s.freeDeliveryOverCents, brandColorHex: s.brandColor)
+                  freeDeliveryOverCents: s.freeDeliveryOverCents, brandColorHex: s.brandColor,
+                  logoURLString: s.logoUrl ?? s.logoKey.map { key in
+                      // Chave do R2 ("lojas/x.jpg") vira /img/<chave>; URL completa (http/https) é usada como está.
+                      key.hasPrefix("http") ? key : client.url("img/\(key)").absoluteString
+                  })
     }
 }

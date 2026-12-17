@@ -141,3 +141,17 @@ Público C e D: plano de dados pequeno, 3G/4G fraco, Wi-Fi que cai, celular simp
 - POST /v1/orders nunca é repetido sozinho. Se a conexão cair no envio, o app confere em GET /v1/orders se há pedido novo da mesma loja com os mesmos itens (produto e quantidade): achou, segue como pedido feito; não achou, avisa que o pedido não foi feito e pode tentar de novo.
 - Se nem a conferência funcionar, o botão vira "Conferir pedido" e o próximo toque só confere (nunca reenvia às cegas).
 - Ideal no futuro (backend): chave de idempotência no POST /v1/orders.
+
+## Tela do produto (lote produto, 2026-12-17)
+
+- Foto em largura total colada no topo (atrás da barra de status), fundo branco e a foto inteira visível (sem cortar o produto). Estica ao puxar para baixo e sobe na metade da velocidade ao rolar.
+- O conteúdo vem numa folha que sobe 28 pt por cima da foto, com cantos de cima curvos (raio 28) e sombra leve.
+- Barra de navegação transparente sobre a foto (voltar e compartilhar). O nome aparece nela, com fundo, só depois que o título da folha sai da tela.
+- Ordem: categoria, nome, preço por unidade com "N no carrinho" em verde, cartão da loja (prazo e frete, abre a loja), "Sobre o produto" com "Ler mais", "Combina com" (mesma categoria e loja, já carregados).
+- Barra fixa embaixo: quantidade + "Adicionar · total" (total anima ao mudar).
+
+## Foto da loja (regra do Gustavo, 2026-12-17)
+
+- Toda loja aparece sempre com imagem: listas, tela da loja, cartão da loja no produto, card de produto, carrinho. Sempre por `StoreAvatar(store:size:)`.
+- Com foto/logo da API (`logo_url` ou `logo_key` servido em /img/<chave>): a foto em círculo, pelo ImagePipeline.
+- Sem foto, carregando ou com falha: logo desenhado com a cor da loja em degradê e as iniciais em Bricolage (com ícone de loja a partir de 44 pt). Sem cor na API, a cor vem do nome, de uma paleta sóbria sem o laranja da marca. Nunca círculo cinza.
