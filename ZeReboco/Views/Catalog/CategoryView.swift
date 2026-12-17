@@ -20,5 +20,5 @@ struct CategoryView: View {
     NavigationStack {
         CategoryView(category: SampleData.categories[0])
     }
-    .environment(CartStore())
+    .environment(CartStore(persists: false))
 }

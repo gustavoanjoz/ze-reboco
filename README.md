@@ -12,7 +12,7 @@ App de delivery rápido de materiais de construção (itens pequenos), começand
 3. Busca
 4. Carrinho
 5. Checkout e acompanhamento do pedido
-6. Endereço e conta
+6. Endereço e conta (endereços salvos com busca de CEP, perfil, dados guardados no aparelho)
 7. Integração com o backend na Cloudflare
 
 ## Testar no iPhone (sem Mac)

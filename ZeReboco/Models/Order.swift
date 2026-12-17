@@ -1,7 +1,7 @@
 import Foundation
 
 /// Formas de pagamento na entrega. Os valores batem com `payment_method` da API /v1.
-enum PaymentMethod: String, CaseIterable, Identifiable {
+enum PaymentMethod: String, CaseIterable, Identifiable, Codable {
     case pix
     case card
     case cash
@@ -25,7 +25,7 @@ enum PaymentMethod: String, CaseIterable, Identifiable {
     }
 }
 
-enum OrderStatus: Int, CaseIterable, Comparable {
+enum OrderStatus: Int, CaseIterable, Comparable, Codable {
     case received, preparing, onTheWay, delivered
 
     var title: String {
@@ -49,7 +49,7 @@ enum OrderStatus: Int, CaseIterable, Comparable {
     static func < (lhs: OrderStatus, rhs: OrderStatus) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-struct Order: Identifiable, Hashable {
+struct Order: Identifiable, Hashable, Codable {
     let id: UUID
     let number: Int
     let createdAt: Date

@@ -1,15 +1,34 @@
 import Foundation
 import Observation
 
-/// Pedidos feitos no app.
-/// SUPOSIÇÃO: ficam só na memória e o status avança sozinho a cada ~8 s, como simulação.
+/// Pedidos feitos no app, guardados no aparelho.
+/// SUPOSIÇÃO: o status avança sozinho a cada ~8 s, como simulação.
 /// No lote 7 isso vira POST /v1/orders e o WebSocket /v1/orders/:id/live.
 @Observable
 @MainActor
 final class OrderStore {
-    private(set) var orders: [Order] = []
-    private var nextNumber = 1001
+    private static let ordersKey = "orders.list"
+    private static let nextNumberKey = "orders.nextNumber"
+
+    private(set) var orders: [Order] {
+        didSet { if persists { Persistence.save(orders, key: Self.ordersKey) } }
+    }
+    private var nextNumber: Int {
+        didSet { if persists { Persistence.save(nextNumber, key: Self.nextNumberKey) } }
+    }
     var stepInterval: Duration = .seconds(8)
+    private let persists: Bool
+
+    /// - Parameter persists: `false` em previews, para não mexer nos dados salvos.
+    init(persists: Bool = true) {
+        self.persists = persists
+        orders = persists ? (Persistence.load([Order].self, key: Self.ordersKey) ?? []) : []
+        nextNumber = persists ? (Persistence.load(Int.self, key: Self.nextNumberKey) ?? 1001) : 1001
+        // Retoma a simulação dos pedidos que estavam em andamento quando o app fechou.
+        for order in orders where order.status != .delivered {
+            simulateProgress(of: order.id)
+        }
+    }
 
     @discardableResult
     func place(items: [CartItem], address: String, notes: String,
@@ -41,11 +60,12 @@ final class OrderStore {
 
     private func simulateProgress(of id: UUID) {
         Task { [weak self] in
-            for status in OrderStatus.allCases.dropFirst() {
+            while true {
                 guard let interval = self?.stepInterval else { return }
                 try? await Task.sleep(for: interval)
-                guard let self, let index = self.orders.firstIndex(where: { $0.id == id }) else { return }
-                self.orders[index].status = status
+                guard let self, let index = self.orders.firstIndex(where: { $0.id == id }),
+                      let next = OrderStatus(rawValue: self.orders[index].status.rawValue + 1) else { return }
+                self.orders[index].status = next
             }
         }
     }

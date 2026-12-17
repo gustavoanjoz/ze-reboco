@@ -92,5 +92,5 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView().environment(CartStore()).tint(.brand)
+    HomeView().environment(CartStore(persists: false)).tint(.brand)
 }

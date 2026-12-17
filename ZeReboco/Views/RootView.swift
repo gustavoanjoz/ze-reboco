@@ -20,6 +20,9 @@ struct RootView: View {
                 OrdersView()
             }
             .badge(orders.activeOrders.count)
+            Tab("Conta", systemImage: "person.crop.circle.fill", value: AppTab.account) {
+                AccountView()
+            }
             // No iOS 26 a aba de busca fica separada, à direita da barra de vidro.
             Tab("Busca", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView()
@@ -31,8 +34,9 @@ struct RootView: View {
 
 #Preview {
     RootView()
-        .environment(CartStore())
-        .environment(OrderStore())
+        .environment(CartStore(persists: false))
+        .environment(OrderStore(persists: false))
         .environment(AppRouter())
+        .environment(AccountStore())
         .tint(.brand)
 }

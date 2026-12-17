@@ -81,5 +81,5 @@ struct ProductDetailView: View {
     NavigationStack {
         ProductDetailView(product: SampleData.products[0])
     }
-    .environment(CartStore())
+    .environment(CartStore(persists: false))
 }

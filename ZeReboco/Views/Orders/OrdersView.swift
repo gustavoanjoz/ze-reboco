@@ -68,7 +68,7 @@ private struct OrderRow: View {
 
 #Preview {
     OrdersView()
-        .environment(OrderStore())
+        .environment(OrderStore(persists: false))
         .environment(AppRouter())
         .tint(.brand)
 }

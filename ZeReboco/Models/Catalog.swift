@@ -7,7 +7,7 @@ struct Category: Identifiable, Hashable {
     let symbol: String
 }
 
-struct Product: Identifiable, Hashable {
+struct Product: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     let detail: String

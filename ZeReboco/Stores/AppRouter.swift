@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum AppTab: Hashable {
-    case home, search, cart, orders
+    case home, search, cart, orders, account
 }
 
 /// Estado de navegação compartilhado: aba atual e pilha da aba Pedidos.

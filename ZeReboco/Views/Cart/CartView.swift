@@ -108,15 +108,16 @@ private struct CartItemRow: View {
 #Preview {
     CartView()
         .environment(CartStore.preview)
-        .environment(OrderStore())
+        .environment(OrderStore(persists: false))
         .environment(AppRouter())
+        .environment(AccountStore())
         .tint(.brand)
 }
 
 extension CartStore {
     /// Carrinho com itens, para previews.
     static var preview: CartStore {
-        let cart = CartStore()
+        let cart = CartStore(persists: false)
         cart.add(SampleData.products[0], quantity: 2)
         cart.add(SampleData.products[4])
         return cart

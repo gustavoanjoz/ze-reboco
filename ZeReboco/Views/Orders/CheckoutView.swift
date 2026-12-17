@@ -4,25 +4,20 @@ import SwiftUI
 struct CheckoutView: View {
     @Environment(CartStore.self) private var cart
     @Environment(OrderStore.self) private var orders
+    @Environment(AccountStore.self) private var account
     @Environment(\.dismiss) private var dismiss
 
     /// Chamado com o pedido criado, para o carrinho levar ao acompanhamento.
     var onPlaced: (Order) -> Void
 
-    // SUPOSIÇÃO: endereço digitado à mão; cadastro de endereços vem no lote 6.
-    @State private var address = ""
     @State private var notes = ""
+    @State private var isAddingAddress = false
     @State private var payment: PaymentMethod = .pix
     @State private var needsChange = false
     @State private var changeFor = ""
     @FocusState private var focusedField: Field?
 
-    private enum Field { case address, notes, change }
-
-    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var addressError: String? {
-        trimmedAddress.isEmpty || trimmedAddress.count >= 8 ? nil : "Informe rua, número e bairro."
-    }
+    private enum Field { case notes, change }
     private var changeForCents: Int? {
         guard payment == .cash, needsChange else { return nil }
         let digits = changeFor.replacingOccurrences(of: ",", with: ".")
@@ -35,7 +30,7 @@ struct CheckoutView: View {
         return cents < cart.totalCents ? "O troco precisa ser maior que o total." : nil
     }
     private var canPlace: Bool {
-        !cart.isEmpty && trimmedAddress.count >= 8 && changeError == nil
+        !cart.isEmpty && account.selectedAddress != nil && changeError == nil
             && !(payment == .cash && needsChange && changeForCents == nil)
     }
 
@@ -43,21 +38,25 @@ struct CheckoutView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Rua, número, bairro", text: $address, axis: .vertical)
-                        .textContentType(.fullStreetAddress)
-                        .focused($focusedField, equals: .address)
-                        .submitLabel(.next)
-                    TextField("Complemento ou referência (opcional)", text: $notes, axis: .vertical)
+                    if let address = account.selectedAddress {
+                        NavigationLink {
+                            AddressPickerView()
+                        } label: {
+                            AddressRow(address: address)
+                        }
+                    } else {
+                        Button {
+                            isAddingAddress = true
+                        } label: {
+                            Label("Adicionar endereço", systemImage: "plus")
+                        }
+                    }
+                    TextField("Observações para o entregador (opcional)", text: $notes, axis: .vertical)
                         .focused($focusedField, equals: .notes)
                 } header: {
                     Text("Endereço de entrega")
                 } footer: {
-                    if let addressError {
-                        Label(addressError, systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
-                    } else {
-                        Label("Entrega em \(SampleData.deliveryETA)", systemImage: "clock")
-                    }
+                    Label("Entrega em \(SampleData.deliveryETA)", systemImage: "clock")
                 }
 
                 Section {
@@ -119,14 +118,15 @@ struct CheckoutView: View {
                 .padding(Spacing.md)
                 .bottomBarBackground()
             }
-            .onAppear { focusedField = .address }
+            .sheet(isPresented: $isAddingAddress) { AddressFormView() }
         }
     }
 
     private func placeOrder() {
+        guard let address = account.selectedAddress else { return }
         let order = orders.place(
             items: cart.items,
-            address: trimmedAddress,
+            address: address.formatted,
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
             payment: payment,
             changeForCents: changeForCents,
@@ -141,6 +141,36 @@ struct CheckoutView: View {
 #Preview {
     CheckoutView { _ in }
         .environment(CartStore.preview)
-        .environment(OrderStore())
+        .environment(OrderStore(persists: false))
+        .environment(AccountStore())
         .tint(.brand)
+}
+
+/// Escolha do endereço de entrega entre os salvos.
+private struct AddressPickerView: View {
+    @Environment(AccountStore.self) private var account
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAddingAddress = false
+
+    var body: some View {
+        List {
+            ForEach(account.addresses) { address in
+                Button {
+                    account.selectedAddressID = address.id
+                    dismiss()
+                } label: {
+                    AddressRow(address: address, isSelected: address.id == account.selectedAddress?.id)
+                        .foregroundStyle(.primary)
+                }
+            }
+            Button {
+                isAddingAddress = true
+            } label: {
+                Label("Adicionar endereço", systemImage: "plus")
+            }
+        }
+        .navigationTitle("Entregar em")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isAddingAddress) { AddressFormView() }
+    }
 }

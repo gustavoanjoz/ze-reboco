@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-struct CartItem: Identifiable, Hashable {
+struct CartItem: Identifiable, Hashable, Codable {
     var id: String { product.id }
     let product: Product
     var quantity: Int
@@ -9,13 +9,23 @@ struct CartItem: Identifiable, Hashable {
     var totalCents: Int { product.priceCents * quantity }
 }
 
-/// Carrinho em memória.
-/// SUPOSIÇÃO: some ao fechar o app; persistência entra com a conta (lote 6).
+/// Carrinho, guardado no aparelho para não sumir ao fechar o app.
 @Observable
 final class CartStore {
     static let maxQuantityPerItem = 99
+    private static let storageKey = "cart.items"
 
-    private(set) var items: [CartItem] = []
+    private(set) var items: [CartItem] {
+        didSet { if persists { Persistence.save(items, key: Self.storageKey) } }
+    }
+
+    private let persists: Bool
+
+    /// - Parameter persists: `false` em previews, para não mexer nos dados salvos.
+    init(persists: Bool = true) {
+        self.persists = persists
+        items = persists ? (Persistence.load([CartItem].self, key: Self.storageKey) ?? []) : []
+    }
 
     var count: Int { items.reduce(0) { $0 + $1.quantity } }
     var isEmpty: Bool { items.isEmpty }
